@@ -692,7 +692,7 @@ fun SettingsDialog(
             onToggle = { sectLocalAi = !sectLocalAi },
         ) {
             Text(
-                "Download offline AI model for fast embedding (~120MB). Works without internet.",
+                "Download EmbeddingGemma 2 for offline memory search (~205MB). Works without internet.",
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = BodySize,
             )
@@ -710,8 +710,8 @@ fun SettingsDialog(
             ) {
                 val btnText = when {
                     downloadProgress in 0f..1f -> "Downloading ${(downloadProgress * 100).toInt()}%"
-                    downloadProgress >= 2f -> "✓ Model Ready (120MB)"
-                    else -> "Download Local Model (120MB)"
+                    downloadProgress >= 2f -> "✓ EmbeddingGemma 2 Ready"
+                    else -> "Download Local Model (205MB)"
                 }
                 Text(
                     btnText,

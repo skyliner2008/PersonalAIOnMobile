@@ -1245,9 +1245,9 @@
 ### 🧠 3. Advanced 6-Layer Memory Engine
 - **Layer 1: Core Memory** — จำข้อมูลตัวตนผู้ใช้/AI (identity จัดการผ่าน tool/Settings เท่านั้น กัน heuristic ทับ)
 - **Layer 2: Working Memory** — บันทึกประวัติการคุยลง SQLite ทันที (Context Tracking)
-- **Layer 3: Archival Memory** — Semantic Search / Vector Embeddings (Local ONNX หรือ Gemini Cloud — auto-backfill)
+- **Layer 3: Archival Memory** — Semantic Search / Vector Embeddings (EmbeddingGemma 2 ในเครื่องผ่าน ONNX หรือ Gemini Cloud — แยก vector space ต่อโมเดล, re-embed อัตโนมัติ)
 - **Layer 4: GraphRAG Knowledge Graph** — โครงข่ายความสัมพันธ์แนวคิด + retrieval จริงผ่าน `recall_memory`
-- **Layer 5: Memory Consolidation** — "Sleep Cycle" สรุปและย้ายความจำระยะสั้นไประยะยาว (auto-trigger เมื่อแชทสะสม 200 ข้อความ)
+- **Layer 5: Memory Consolidation** — "Sleep Cycle" สรุปและย้ายความจำระยะสั้นไประยะยาว (auto-trigger เมื่อแชทสะสม 200 ข้อความ — รวบทั้งหมดในรอบเดียว เหลือ 100 ข้อความล่าสุด)
 - **Layer 6: LLM-Wiki (Obsidian)** — ระบบ "สมองส่วนนอก" ที่ AI และมนุษย์จัดการร่วมกันผ่าน Markdown
 
 ### 📊 4. Trading Intelligence บนมือถือ (TV-Powered & Unified SMC)
@@ -1261,7 +1261,8 @@
 ### 🔔 5. Alert System V2 (ระบบเฝ้าติดตามตลาด)
 - **Actionable Notifications** — แจ้งเตือนพร้อมปุ่ม **"🛑 หยุดแจ้งเตือน" / "🔁 แจ้งเตือนซ้ำ"** (manifest receiver ทำงานได้แม้แอปถูกฆ่า)
 - **Voice Alert Delivery** — เปิดระบบเสียงพูดแจ้งเตือนเป็นค่าเริ่มต้น พร้อมปลุกหน้าจอขึ้นมาแจ้งเตือนอัตโนมัติแม้ปิดหน้าจออยู่
-- **Adaptive Interval** — tick หลัก 30 วินาที + เร่งเช็คอัตโนมัติเมื่อราคาใกล้เป้า (<0.1% → 30 วิ, <0.5% → 1 นาที)
+- **Adaptive Interval** — tick หลักทุก 30 วินาที **ตรงนาฬิกา** (วินาทีที่ 3 และ 33 — เห็นแท่งที่เพิ่งปิดภายในไม่กี่วินาที) + เร่งเช็คอัตโนมัติเมื่อราคาใกล้เป้า (<0.1% → 30 วิ, <0.5% → 1 นาที)
+- **เน็ตหลุด ≠ AI เสีย** — ระบบปลุก AI ไม่พักโมเดลเมื่อมือถือไม่มีเน็ต และแจ้งแบบเงียบว่า "มือถือต่ออินเทอร์เน็ตไม่ได้" · ตรวจคำตัดสินของ AI เทียบกราฟจริงจาก logcat ได้ด้วย `python -X utf8 tools/logcat_wake_verdict_audit.py logcat.txt`
 - **AlertFieldCatalog** — dropdown ตอนสร้าง alert เลือกได้เฉพาะ tool/field ที่ดึงค่าได้จริง ป้องกันการตั้งเงื่อนไขผิดพลาด
 - **สำรอง/กู้คืน & ดูแลพื้นที่** — Settings → สำรอง / กู้คืนข้อมูล (การเรียนรู้ .json, ฐานข้อมูล .zip, Google Drive) และลบ OHLCV ที่ไม่ได้ใช้เกิน 30 วันอัตโนมัติ
 - **14+ Preset ลัด** — ราคาถึงเป้า, RSI Overbought/Oversold, Golden/Death Cross, Discount/Premium Zone, Bollinger Squeeze, EMA 14/60 Convergence ฯลฯ
@@ -1338,7 +1339,7 @@
 | AI Providers | Gemini / OpenRouter / Groq / MiniMax (+ cross-provider fallback) | Active |
 | Multimodal | Live Stream (PCM 16kHz + JPEG) | Active |
 | Database | SQLDelight + SQLite Persistence | Active |
-| Embedding (Mobile) | LocalOnnx (paraphrase-multilingual-MiniLM-L12-v2, ~117MB offline) / Gemini Cloud cascade | Active |
+| Embedding (Mobile) | LocalOnnx (EmbeddingGemma 2 text q4, ~205MB offline, 768d) / Gemini `gemini-embedding-001` | Active |
 | Background Service | Android Foreground (DataSync) + Accessibility Service + Manifest Alert Receivers | Active |
 | Logic Controller | JarvisOrchestrator (Multi-Provider + Fallback) | Active |
 | MT5 Core Server | Node.js + Express (port 8090) — M15_WALL_SCALPING | Active |

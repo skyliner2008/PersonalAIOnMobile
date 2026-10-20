@@ -119,6 +119,14 @@ object WakePrompt {
 
     private fun Double.formatAtr(): String = if (this % 1.0 == 0.0) toInt().toString() else "%.1f".format(this)
 
+    /**
+     * ทิศโครงสร้างทุก TF บรรทัดเดียว ("D1 ขาขึ้น · H4 ขาขึ้น · H1 ขาลง …") — ข้อมูลเดียวกับ digest แต่ไม่ต้องไล่อ่านทีละบล็อก
+     * logcat 2026-10-14: AI เขียนว่า "ทุกไทม์เฟรมเป็นขาลง" ทั้งที่ H4 ขาขึ้น (00:50) และ "สัญญาณ SELL ขัดกับ H1/M15
+     * ที่เป็นขาลง" (01:50) — อ่านทิศจาก digest ยาวๆ ผิด
+     */
+    fun trendLine(lines: List<com.skyliner2008.jarvis.automation.smc.MarketContextDigest.TfLine>): String =
+        lines.joinToString(" · ") { "${it.tf} ${if (it.trend > 0) "ขาขึ้น" else if (it.trend < 0) "ขาลง" else "ไม่มีทิศ"}" }
+
     fun build(symbol: String, data: Map<String, String>): String = buildString {
         val tf = data[AnticipationEngine.K_TIMEFRAME] ?: "-"
         appendLine("บทบาท: คุณคือนักวิเคราะห์เทคนิค — ระบบเฝ้าระวังเพิ่งปลุกคุณเพราะตรวจพบเหตุการณ์บนกราฟ")
@@ -145,6 +153,10 @@ object WakePrompt {
         appendLine()
         appendLine("══ โครงสร้างตลาด D1 + 5 ไทม์เฟรม (บรรทัดย่อยใต้แต่ละ TF = โครงสร้างของขาและแรง/แท่งเทียนล่าสุด) ══")
         appendLine(data[AnticipationEngine.K_MTF]?.ifBlank { "-" } ?: "-")
+        data[AnticipationEngine.K_TF_TRENDS]?.takeIf { it.isNotBlank() }?.let {
+            appendLine()
+            appendLine("สรุปทิศโครงสร้าง (ระบบคำนวณจาก swing/BOS/CHoCH — ใช้ตามนี้): $it")
+        }
         when (data[AnticipationEngine.K_HTF_ALIGN]) {
             "UP" -> { appendLine(); appendLine("⚠️ เทรนด์ H4/H1/M15 เรียงเป็นขาขึ้นทั้งหมด — ห้ามตอบ NOTIFY + SELL") }
             "DOWN" -> { appendLine(); appendLine("⚠️ เทรนด์ H4/H1/M15 เรียงเป็นขาลงทั้งหมด — ห้ามตอบ NOTIFY + BUY") }
@@ -161,6 +173,12 @@ object WakePrompt {
         appendLine("- \"สถิติ\" คือผลจริงที่ระบบเคยวัดได้เมื่อปัจจัยนั้นยิงในอดีต — ให้น้ำหนักกับตัวที่สถิติดีและเชื่อถือได้ (n มาก)")
         appendLine("- เหตุการณ์ที่ปลุกอาจไม่ใช่สิ่งสำคัญที่สุด ถ้าเห็นอย่างอื่นที่สำคัญกว่าจากข้อมูล ให้ยึดสิ่งนั้น")
         appendLine("- ถ้าหลักฐานขัดแย้งกันหรือไม่ชัดเจน ให้ตอบ SKIP (ไม่ต้องรบกวนผู้ใช้)")
+        if (!data[AnticipationEngine.K_TF_TRENDS].isNullOrBlank()) {
+            appendLine("- ทิศของแต่ละ TF ให้ยึดบรรทัด \"สรุปทิศโครงสร้าง\" — ห้ามเขียนว่า TF ใดเป็นขาขึ้น/ขาลงต่างจากบรรทัดนั้น " +
+                "และห้ามเหมารวมว่า \"ทุกไทม์เฟรม\" ถ้าบรรทัดนั้นมีทิศต่างกัน")
+        }
+        appendLine("- ก่อนเขียนว่าสัญญาณ \"ขัดแย้งกับเทรนด์\" ให้เทียบทิศก่อน: SELL ในขาลงหรือ BUY ในขาขึ้น = ตามเทรนด์ ไม่ใช่ขัดแย้ง " +
+            "— ถ้า SKIP เพราะซ้ำกับมุมมองเดิมที่ยังเปิดอยู่ ให้เขียนตรงๆ ว่าซ้ำกับมุมมองเดิม")
         appendLine("- ถ้ามีมุมมองที่ยังเปิดอยู่ (ยังไม่ชน SL/TP) ทิศเดียวกัน และเหตุการณ์ใหม่แค่ยืนยันของเดิม ให้ตอบ SKIP (ไม่แจ้งซ้ำ)")
         appendLine("- ถ้าจะแจ้งทิศตรงข้ามกับมุมมองที่ยังเปิดอยู่ ต้องบอกใน REASON_TH และ SUMMARY_TH ว่าอะไรเปลี่ยนไป และมุมมองเดิมควรถือว่าจบแล้ว")
         appendLine("- ใช้สถิติผลมุมมองของคุณเองประกอบการตั้งความมั่นใจ — ถ้าช่วงนี้ชน SL บ่อย ให้ระวังมากขึ้น")
@@ -179,7 +197,8 @@ object WakePrompt {
         appendLine("BIAS: BUY หรือ SELL หรือ NEUTRAL")
         appendLine("LEVEL_SL: ราคา หรือ -")
         appendLine("LEVEL_TP: ราคา หรือ -")
-        appendLine("CONFIDENCE: 0-100")
+        // logcat 2026-10-14: SKIP + NEUTRAL มาพร้อม 70% / 50% / 40% — ไม่รู้ว่ามั่นใจในอะไร จึงใช้วัดคุณภาพ SKIP ไม่ได้
+        appendLine("CONFIDENCE: 0-100 = ความมั่นใจว่าราคาจะไปทาง BIAS ก่อนถึง LEVEL_SL (BIAS เป็น NEUTRAL ให้ใส่ 0)")
         appendLine("REASON_TH: เหตุผลสั้นๆ 1 ประโยค")
         appendLine("SUMMARY_TH: สรุปให้ผู้ใช้ 2-4 ประโยค (เกิดอะไร โครงสร้างเป็นอย่างไร ควรจับตาอะไร)")
     }

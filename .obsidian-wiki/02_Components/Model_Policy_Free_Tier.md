@@ -65,7 +65,7 @@ Gemini 3.5 Flash Lite /500RPD และ Gemini อื่นๆ 20RPD ซึ่�
 | Live ส่งคำขอ tool เป็นข้อความ (Path B เก่า) | น้อยมาก | router ด้วยโมเดลแชท |
 | แจ้งเตือน: สรุป AI, ระบบปลุก AI (วิเคราะห์ NOTIFY/SKIP), supervisor ของ Unified SMC, งานตั้งเวลา | ตามเหตุการณ์ — ปลุก AI ได้ถึง 40/ชม./สินทรัพย์, 3,000/วัน | `TradingAlertEvaluator.generateAiText` |
 | ภาพนิ่งจากกล้อง | ต่อภาพ | `CameraAnalysisService` |
-| รวบรวมความจำ (sleep cycle) | ครบ 200 ข้อความ | `JarvisMemoryManager.performSleepCycle` |
+| รวบรวมความจำ (sleep cycle) | ครบ 200 ข้อความ — รวบทั้งหมดเหลือ 100 ล่าสุด, 1 call ต่อ 60k ตัวอักษร | `JarvisMemoryManager.performSleepCycle` |
 
 **ที่ไม่ตรงแผนและแก้แล้ว**
 - **งานแจ้งเตือนเบื้องหลังใช้ key เดียว** (`api_key`) ไม่ใช้ `gemini_api_keys` → ตอนนี้หมุนทุก key

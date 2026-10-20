@@ -223,7 +223,7 @@ class JarvisAutomationService : Service() {
         var anyNetworkErr = false
         for (job in jobs) {
             val intervalMillis = evaluator.effectiveIntervalMs(job)
-            if (now - job.last_run_at >= intervalMillis) {
+            if (AutomationTick.isDue(now, job.last_run_at, intervalMillis)) {
                 try {
                     evaluator.checkJob(job, ::fireJobAlert)
                 } catch (e: java.io.IOException) {
@@ -246,7 +246,7 @@ class JarvisAutomationService : Service() {
             return evaluator.backoffDelayMs()
         }
         evaluator.consecutiveNetworkFailures = 0
-        return 30_000L
+        return AutomationTick.delayToNext(System.currentTimeMillis())
     }
 
     private suspend fun processDueTasks(tasks: List<ScheduledTask>, nowMs: Long) {
@@ -630,9 +630,11 @@ class JarvisAutomationService : Service() {
                         "⏰ AI วิเคราะห์ไม่ได้ — ไม่แจ้ง ${job.symbol} (แจ้งแบบเงียบไปแล้วเมื่อ ${(d.sinceLastMs ?: 0L) / 60_000L} นาทีก่อน)")
                     return
                 }
+                val offline = com.skyliner2008.jarvis.data.NetworkErrors.isDown()
                 logDebug("AutomationService",
-                    "⏰ AI วิเคราะห์ไม่ได้ → แจ้งรายการเหตุการณ์แบบเงียบ ${job.symbol}${if (d.sayAiDown) " + บอกว่า AI ใช้ไม่ได้" else ""}")
-                val notice = if (d.sayAiDown) fallback.NOTICE_TH else null
+                    "⏰ AI วิเคราะห์ไม่ได้${if (offline) " (ไม่มีเน็ต)" else ""} → แจ้งรายการเหตุการณ์แบบเงียบ ${job.symbol}" +
+                        if (d.sayAiDown) " + บอกว่า${if (offline) "เน็ตหลุด" else " AI ใช้ไม่ได้"}" else "")
+                val notice = if (d.sayAiDown) fallback.noticeTh(offline) else null
                 sendJobAlertNotification(
                     job, AlertPresentationFormatter.buildWakeNotification(job, data, null) + (notice?.let { "\n$it" } ?: ""), silent = true
                 )

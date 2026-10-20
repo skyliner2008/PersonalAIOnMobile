@@ -12,17 +12,15 @@ import kotlinx.serialization.json.Json
 /**
  * GeminiEmbeddingProvider — Cloud embedding ผ่าน Gemini REST API
  *
- * Model cascade (try in order):
- *   1) gemini-embedding-001  → 3072 native dims, Matryoshka-truncated to 768
- *   2) text-embedding-004    → 768 native dims (fallback when (1) is gated)
+ * Model: gemini-embedding-001 → 3072 native dims, Matryoshka-truncated to 768
+ * (text-embedding-004 ถูกปิดเมื่อ 14 ม.ค. 2026 — และ vector ของมันอยู่คนละ space อยู่แล้ว)
  *
- * Returns vector that is ALWAYS L2-normalized to 768 dims via fitToTargetDimension(),
- * so callers can mix it with any other provider (local ONNX 384, OpenAI 1536, …)
- * inside the same vector store and have cosine similarity work uniformly.
+ * Returns vector that is ALWAYS L2-normalized to 768 dims via fitToTargetDimension().
+ * ขนาดเท่ากับ provider อื่นแต่เทียบ cosine ข้ามโมเดลไม่ได้ — vector ถูกบันทึกพร้อม [vectorSpace]
  *
  * รองรับ 100+ ภาษารวมภาษาไทย — ต้องมี internet + API key
  *
- * @since 2026-04-29 (last-fix 2026-05-03 — drop deprecated embedding-001 → 404)
+ * @since 2026-04-29 (last-fix 2026-10-13 — single model, vectorSpace tag)
  */
 class GeminiEmbeddingProvider(
     private val client: HttpClient,
@@ -44,14 +42,10 @@ class GeminiEmbeddingProvider(
     override val providerId = "gemini"
     override val displayName = "Gemini (Cloud)"
     override val isLocal = false
-    /** After fitToTargetDimension we always return 768 dims regardless of model. */
+    /** After fitToTargetDimension we always return 768 dims. */
     override val nativeDimensions = 768
-
-    /** Models tried in order — first that returns a non-empty vector wins. */
-    private val modelCascade = listOf(
-        "gemini-embedding-001",   // 3072 dims (truncate)
-        "text-embedding-004"      // 768 dims (no truncate)
-    )
+    override val vectorSpace = MODEL
+    override val relevanceFloor = 0.65f
 
     @Serializable
     private data class EmbeddingContent(
@@ -79,14 +73,10 @@ class GeminiEmbeddingProvider(
 
     override suspend fun embed(text: String, taskType: String): List<Float> {
         if (currentApiKey.isBlank() || text.isBlank()) return emptyList()
-        for (model in modelCascade) {
-            val raw = tryEmbed(model, text, taskType)
-            if (raw.isNotEmpty()) {
-                logDebug("GeminiEmbedding", "OK model=$model nativeDims=${raw.size}")
-                return raw.fitToTargetDimension(nativeDimensions)
-            }
-        }
-        return emptyList()
+        val raw = tryEmbed(MODEL, text, taskType)
+        if (raw.isEmpty()) return emptyList()
+        logDebug("GeminiEmbedding", "OK model=$MODEL nativeDims=${raw.size}")
+        return raw.fitToTargetDimension(nativeDimensions)
     }
 
     private suspend fun tryEmbed(model: String, text: String, taskType: String): List<Float> {
@@ -115,5 +105,9 @@ class GeminiEmbeddingProvider(
 
     override suspend fun isAvailable(): Boolean {
         return currentApiKey.isNotBlank()
+    }
+
+    private companion object {
+        const val MODEL = "gemini-embedding-001"
     }
 }

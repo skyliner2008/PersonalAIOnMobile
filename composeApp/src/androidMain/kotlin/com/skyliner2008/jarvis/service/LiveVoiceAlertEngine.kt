@@ -443,6 +443,7 @@ internal class LiveVoiceAlertEngine(
         var firstChunkAt = 0L
         var firstTranscriptAt = 0L
         var turnCompleteAt = 0L
+        var generationCompleteAt = 0L
         val lastProgressAt = java.util.concurrent.atomic.AtomicLong(0L)
         var diagnosticPhase = "CONNECTING"
         var timeoutCause = "NONE"
@@ -468,9 +469,13 @@ internal class LiveVoiceAlertEngine(
             val theTrack = track
             val player = scope.async(Dispatchers.IO) {
                 try {
-                    theTrack.play()
+                    // play() only once there is audio: started empty, the track underran during the ~2 s before the
+                    // first chunk and the first write hit "disabled due to previous underrun, restarting" (logcat
+                    // 2026-10-14, both alerts). Not write-then-play: a chunk bigger than the buffer would block forever.
+                    var playing = false
                     while (!done.get() || queue.isNotEmpty()) {
                         val chunk = queue.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                        if (!playing) { theTrack.play(); playing = true }
                         theTrack.write(chunk, 0, chunk.size)
                     }
                     // The queue can be empty while AudioTrack still has PCM buffered.
@@ -684,6 +689,16 @@ internal class LiveVoiceAlertEngine(
                                         }
                                     }
                                 }
+                                // 3.1 Live sends turnComplete only when it thinks the voice has played out, so a 17 s
+                                // answer sat idle until AUDIO_STREAM_IDLE_TIMEOUT closed it (logcat 2026-10-14, every
+                                // alert). generationComplete = everything has been sent: the queue plays it out.
+                                if (sc.generationComplete == true && generationCompleteAt == 0L) {
+                                    audioIdleWatchdog?.cancel()
+                                    generationCompleteAt = System.currentTimeMillis()
+                                    diagnosticPhase = "GENERATION_COMPLETE"
+                                    logDebug("AutomationService", "🔊 Live[$sessionId] generationComplete (${generationCompleteAt - t0}ms, audioBytes=$totalBytes)")
+                                    shouldClose = true
+                                }
                                 if (sc.turnComplete == true) {
                                     audioIdleWatchdog?.cancel()
                                     turnCompleteAt = System.currentTimeMillis()
@@ -714,6 +729,7 @@ internal class LiveVoiceAlertEngine(
                                     "request=${if (requestAt > 0) requestAt - t0 else -1}ms, " +
                                     "firstAudio=${if (firstChunkAt > 0) firstChunkAt - t0 else -1}ms, " +
                                     "firstTranscript=${if (firstTranscriptAt > 0) firstTranscriptAt - t0 else -1}ms, " +
+                                    "generationComplete=${if (generationCompleteAt > 0) generationCompleteAt - t0 else -1}ms, " +
                                     "turnComplete=${if (turnCompleteAt > 0) turnCompleteAt - t0 else -1}ms, " +
                                     "gotAudio=${gotAudio.get()}, transcriptChars=${transcriptBuilder.length}, apiError=${apiErrorMessage ?: "-"})"
                             )
@@ -734,7 +750,7 @@ internal class LiveVoiceAlertEngine(
                             setupAt == 0L -> "API_OR_NETWORK_BEFORE_SETUP"
                             !gotAudio.get() && transcriptBuilder.isNotEmpty() -> "API_AUDIO_OUTPUT_STALL"
                             !gotAudio.get() -> "API_GENERATION_OR_NETWORK_STALL"
-                            gotAudio.get() && turnCompleteAt == 0L -> "LONG_AUDIO_STREAM_NO_TURN_COMPLETE"
+                            gotAudio.get() && turnCompleteAt == 0L && generationCompleteAt == 0L -> "LONG_AUDIO_STREAM_NO_TURN_COMPLETE"
                             else -> "UNKNOWN"
                         } +
                         " setup=${if (setupAt > 0) setupAt - t0 else -1}ms request=${if (requestAt > 0) requestAt - t0 else -1}ms " +
@@ -766,6 +782,7 @@ internal class LiveVoiceAlertEngine(
                     "generation=${if (requestAt > 0) System.currentTimeMillis() - requestAt else -1}ms " +
                     "firstAudio=${if (firstChunkAt > 0) firstChunkAt - t0 else -1}ms " +
                     "firstTranscript=${if (firstTranscriptAt > 0) firstTranscriptAt - t0 else -1}ms " +
+                    "generationComplete=${if (generationCompleteAt > 0) generationCompleteAt - t0 else -1}ms " +
                     "turnComplete=${if (turnCompleteAt > 0) turnCompleteAt - t0 else -1}ms " +
                     "audioBytes=$totalBytes transcriptChars=${transcriptBuilder.length} apiError=${apiErrorMessage ?: "-"}"
             )

@@ -57,6 +57,8 @@ Implementation: `JarvisAutomationService.sendJobAlertNotification()` + `alertAct
 
 **การแก้ไข:**
 - `fireJobAlert()` ถูกย้ายไป `scope.launch` ขนาน — mark trigger synchronous ก่อนเสมอกันยิงซ้ำ แล้วค่อยเรียก AI แบบไม่บล็อก loop
+- **Tick ตรงนาฬิกา** (`AutomationTick`, 2026-10-14): tick ที่วินาทีที่ 3 และ 33 ของทุกนาที (เดิม `delay(30 s)` หลังทำงานเสร็จ → รอบจริง 63–68 วิ
+  แท่ง 15m ถูกเห็นช้าได้ถึง 63 วิ) · job ถึงรอบเมื่อผ่านไป ≥ interval − 15 วิ (`isDue`) → job 1 นาทีรันทุกนาทีพอดี
 - **Adaptive Interval** (`effectiveIntervalMs`): tick หลักของ loop ลดเหลือ 30 วินาที (อ่าน SQLite อย่างเดียว ถูกมาก) และปรับความถี่เช็คตามระยะห่างจากเป้า (เฉพาะเงื่อนไขตัวเลข GT/LT/GTE/LTE):
   - ห่างเป้า < 0.1% → เช็คทุก 30 วินาที
   - ห่างเป้า < 0.5% → เช็คทุก ≤ 1 นาที

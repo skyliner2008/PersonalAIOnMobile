@@ -38,9 +38,11 @@ import com.multiplatform.webview.web.WebView
 import com.multiplatform.webview.web.WebViewState
 import com.multiplatform.webview.web.rememberWebViewNavigator
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -281,13 +283,19 @@ private fun parseBlocks(content: String): List<MsgBlock> {
     return blocks
 }
 
-private fun parseChartConfig(jsonStr: String): ChartCardConfig? {
+internal fun parseChartConfig(jsonStr: String): ChartCardConfig? {
     return try {
         val obj = Json.parseToJsonElement(jsonStr.trim()).jsonObject
         val symbol = obj["symbol"]?.jsonPrimitive?.content ?: return null
         val interval = obj["interval"]?.jsonPrimitive?.content ?: "1h"
         val layout = obj["layout"]?.jsonPrimitive?.content ?: "rsi_macd"
-        val overlays = obj["overlays"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet()
+        // prompt สอนทั้ง array (ตัวอย่างการ์ด) และ comma-separated (พารามิเตอร์ tool) — โมเดลส่ง "overlays":"smc" มาจริง
+        // (log 2026-10-13: .jsonArray บน string throw → การ์ดกลายเป็น "(chart block อ่านไม่สำเร็จ)")
+        val overlays = when (val raw = obj["overlays"]) {
+            is JsonArray -> raw.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            is JsonPrimitive -> raw.contentOrNull?.split(',', ' ').orEmpty()
+            else -> emptyList()
+        }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         ChartCardConfig(symbol, interval, layout, overlays)
     } catch (_: Exception) { null }
 }

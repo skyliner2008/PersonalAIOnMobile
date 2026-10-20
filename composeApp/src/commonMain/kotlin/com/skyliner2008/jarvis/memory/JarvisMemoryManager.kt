@@ -4,9 +4,14 @@ import com.skyliner2008.jarvis.data.ConversationTurn
 import com.skyliner2008.jarvis.data.embedding.EMBEDDING_TARGET_DIMS
 import com.skyliner2008.jarvis.data.embedding.EmbeddingProvider
 import com.skyliner2008.jarvis.data.embedding.fitToTargetDimension
+import com.skyliner2008.jarvis.db.ChatMessage
 import com.skyliner2008.jarvis.db.JarvisDatabase
+import com.skyliner2008.jarvis.logDebug
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
@@ -174,7 +179,8 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
         withContext(Dispatchers.IO) {
             database.jarvisDatabaseQueries.insertArchival(
                 content = content,
-                embedding_json = null,  // Phase 3+: Gemini embedding API
+                embedding_json = null,  // backfillEmbeddings() เติมให้ภายหลัง
+                embedding_model = null,
                 source_role = sourceRole,
                 importance = importance.toDouble(),
                 timestamp = Clock.System.now().toEpochMilliseconds()
@@ -192,12 +198,13 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
 
     /**
      * ค้นหาความจำที่เกี่ยวข้องจาก Archival Memory โดยใช้ Semantic Search (Vector Similarity)
+     * เทียบเฉพาะ vector ที่มาจากโมเดลเดียวกับ query ([EmbeddingProvider.vectorSpace])
      */
     suspend fun searchRelevantFacts(
         embeddingProvider: EmbeddingProvider,
         query: String,
         limit: Int = 5,
-        minSimilarity: Float = 0.65f
+        minSimilarity: Float = embeddingProvider.relevanceFloor
     ): List<String> = withContext(Dispatchers.IO) {
         val rawQuery = embeddingProvider.embed(query, "RETRIEVAL_QUERY")
         if (rawQuery.isEmpty()) {
@@ -207,10 +214,11 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
         val queryVector = if (rawQuery.size == EMBEDDING_TARGET_DIMS) rawQuery
                           else rawQuery.fitToTargetDimension(EMBEDDING_TARGET_DIMS)
 
-        val allFacts = database.jarvisDatabaseQueries.getArchivalWithEmbeddings().executeAsList()
+        val allFacts = database.jarvisDatabaseQueries
+            .getArchivalEmbeddingsInSpace(embeddingProvider.vectorSpace)
+            .executeAsList()
         if (allFacts.isEmpty()) return@withContext emptyList()
 
-        // Rank by similarity — re-fit any legacy vectors stored at a different dim.
         val scoredFacts = allFacts.mapNotNull { row ->
             val raw = row.embedding_json?.let { decodeVector(it) } ?: return@mapNotNull null
             val vector = if (raw.size == EMBEDDING_TARGET_DIMS) raw
@@ -263,8 +271,6 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
         importance: Float = 0.5f
     ) {
         val raw = embeddingProvider.embed(content, "RETRIEVAL_DOCUMENT")
-        // Force every stored vector to the same dim so cosine search works
-        // even when the user later switches embedding providers.
         val vector = when {
             raw.isEmpty() -> raw
             raw.size == EMBEDDING_TARGET_DIMS -> raw
@@ -276,6 +282,7 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
             database.jarvisDatabaseQueries.insertArchival(
                 content = content,
                 embedding_json = vectorJson,
+                embedding_model = if (vectorJson != null) embeddingProvider.vectorSpace else null,
                 source_role = sourceRole,
                 importance = importance.toDouble(),
                 timestamp = Clock.System.now().toEpochMilliseconds()
@@ -283,29 +290,51 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
         }
     }
 
+    private val backfillLock = Mutex()
+
     /**
-     * ดึงข้อมูลเก่าที่ยังไม่มีเวกเตอร์ และทำ Backfill ให้ครบเพื่อให้ค้นหาแบบ Semantic ได้
+     * สร้าง vector ให้ความจำที่ยังไม่มี vector ของโมเดลนี้ — ไม่มีเลย, ของเก่าก่อน P19 (ไม่ระบุโมเดล)
+     * หรือของ provider อื่น · ทำทั้งหมดเรียงตามความสำคัญ (สำคัญสุดค้นเจอก่อน)
+     * cloud: หยุดเมื่อ embed ไม่สำเร็จครั้งแรก (ติด limit / เน็ตหลุด) แล้วต่อในรอบถัดไป
+     * local: ข้ามแถวที่ embed ไม่ได้ (แถวเดียวเสียต้องไม่ขวางแถวอื่นทุกรอบ) — หยุดเมื่อพลาดติดกัน 3 แถว (โมเดลพัง)
+     * ทำทีละรอบ — รอบที่เรียกซ้อนกันจะรอรอบก่อนจบ
      */
     suspend fun backfillEmbeddings(embeddingProvider: EmbeddingProvider): Int = withContext(Dispatchers.IO) {
-        val legacyFacts = database.jarvisDatabaseQueries.getArchivalByImportance(100).executeAsList()
-            .filter { it.embedding_json == null }
-        
-        var count = 0
-        legacyFacts.forEach { fact ->
-            val raw = embeddingProvider.embed(fact.content, "RETRIEVAL_DOCUMENT")
-            val vector = when {
-                raw.isEmpty() -> raw
-                raw.size == EMBEDDING_TARGET_DIMS -> raw
-                else -> raw.fitToTargetDimension(EMBEDDING_TARGET_DIMS)
+        if (!embeddingProvider.isAvailable()) return@withContext 0
+        backfillLock.lock()
+        try {
+            val space = embeddingProvider.vectorSpace
+            val tried = HashSet<Long>()
+            var count = 0
+            var failedInRow = 0
+            while (true) {
+                val batch = database.jarvisDatabaseQueries
+                    .getArchivalNeedingEmbedding(space, (tried.size + BACKFILL_BATCH).toLong())
+                    .executeAsList()
+                    .filter { it.id !in tried }
+                if (batch.isEmpty()) break
+                for (fact in batch) {
+                    tried += fact.id
+                    if (fact.content.isBlank()) continue
+                    val raw = embeddingProvider.embed(fact.content, "RETRIEVAL_DOCUMENT")
+                    if (raw.isEmpty()) {
+                        if (embeddingProvider.isLocal && ++failedInRow < 3) continue
+                        logDebug("Memory", "Re-embed paused after $count facts ($space)")
+                        return@withContext count
+                    }
+                    failedInRow = 0
+                    val vector = if (raw.size == EMBEDDING_TARGET_DIMS) raw
+                                 else raw.fitToTargetDimension(EMBEDDING_TARGET_DIMS)
+                    database.jarvisDatabaseQueries.updateArchivalEmbedding(encodeVector(vector), space, fact.id)
+                    count++
+                    if (!embeddingProvider.isLocal) delay(CLOUD_EMBED_GAP_MS)
+                }
             }
-            if (vector.isNotEmpty()) {
-                val json = encodeVector(vector)
-                // We need a query to update by ID
-                database.jarvisDatabaseQueries.updateArchivalEmbedding(json, fact.id)
-                count++
-            }
+            if (count > 0) logDebug("Memory", "Re-embedded $count facts with $space")
+            count
+        } finally {
+            backfillLock.unlock()
         }
-        count
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -553,99 +582,169 @@ class JarvisMemoryManager(private val database: JarvisDatabase) {
 
     private val consolidationJson = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
 
-    suspend fun performSleepCycle(embeddingProvider: EmbeddingProvider, geminiService: com.skyliner2008.jarvis.data.GeminiService, limitMsgs: Long = 100): Boolean {
-        return withContext(Dispatchers.IO) {
-            val oldMessages = database.jarvisDatabaseQueries.getOldMessages(limitMsgs).executeAsList()
-            if (oldMessages.size <= 2) return@withContext false // น้อยเกินกว่าจะวิเคราะห์
+    /**
+     * Sleep cycle — รวบข้อความเก่าทั้งหมดให้เหลือ [keepRecent] ข้อความล่าสุด ในรอบเดียว
+     * (เดิมรวบทีละ 100 แต่ ChatController เรียกเมื่อมี ≥ 200 — ข้อความค้าง 365 จึงเรียกซ้ำหลังทุกคำตอบ)
+     * แบ่งเป็นชุดละไม่เกิน [SLEEP_BATCH_CHARS] ตัวอักษร ชุดละหนึ่งการเรียก LLM · ชุดที่ล้มเหลวหยุดทั้งรอบ
+     * (ข้อความชุดนั้นยังอยู่ ลองใหม่รอบหน้า)
+     * @return true เมื่อรวบได้อย่างน้อยหนึ่งชุด
+     */
+    suspend fun performSleepCycle(
+        embeddingProvider: EmbeddingProvider,
+        geminiService: com.skyliner2008.jarvis.data.GeminiService,
+        keepRecent: Long = SLEEP_KEEP_RECENT
+    ): Boolean = withContext(Dispatchers.IO) {
+        val excess = database.jarvisDatabaseQueries.countMessages().executeAsOne() - keepRecent
+        if (excess <= 2) return@withContext false // น้อยเกินกว่าจะวิเคราะห์
 
-            val transcript = oldMessages.joinToString("\n") { "${it.role}: ${it.content}" }
-            
-            val prompt = """
-                You are Jarvis's Dream Engine (Memory Consolidation Phase).
-                Analyze the following conversation block and extract meaningful knowledge to commit to long-term memory.
-                Return ONLY valid JSON matching this exact schema:
-                {
-                  "summary": "Brief summary of what was talked about today",
-                  "newArchivalFacts": [{"content": "Important user fact", "importance": 0.8}],
-                  "nodesToCreateOrUpdate": [{"name": "Python", "type": "concept", "weight_delta": 1.0}],
-                  "edgesToCreateOrUpdate": [{"source": "Python", "target": "Programming", "relation": "is_a", "weight_delta": 0.5}]
+        val oldMessages = database.jarvisDatabaseQueries.getOldMessages(excess).executeAsList()
+        val batches = chunkByBudget(oldMessages, SLEEP_BATCH_CHARS) { it.role.length + it.content.length + 3 }
+        var done = 0
+        for (batch in batches) {
+            if (!consolidateBatch(batch, embeddingProvider, geminiService)) break
+            done++
+        }
+        if (done > 0) {
+            // บันทึกเวลา consolidation ล่าสุด — ใช้แสดงใน Diagnostics
+            database.jarvisDatabaseQueries.insertSetting("last_sleep_cycle_at", Clock.System.now().toEpochMilliseconds().toString())
+            logDebug("DreamEngine", "Sleep cycle: $done/${batches.size} batch(es) of ${oldMessages.size} messages")
+        }
+        done > 0
+    }
+
+    /** ชุดข้อความหนึ่งชุด → LLM สรุป + facts + graph, เก็บ raw transcript แล้วลบข้อความออกจาก Working Memory */
+    private suspend fun consolidateBatch(
+        oldMessages: List<ChatMessage>,
+        embeddingProvider: EmbeddingProvider,
+        geminiService: com.skyliner2008.jarvis.data.GeminiService
+    ): Boolean {
+        val transcript = oldMessages.joinToString("\n") { "${it.role}: ${it.content}" }
+
+        val prompt = """
+            You are Jarvis's Dream Engine (Memory Consolidation Phase).
+            Analyze the following conversation block and extract meaningful knowledge to commit to long-term memory.
+            Return ONLY valid JSON matching this exact schema:
+            {
+              "summary": "Brief summary of what was talked about today",
+              "newArchivalFacts": [{"content": "Important user fact", "importance": 0.8}],
+              "nodesToCreateOrUpdate": [{"name": "Python", "type": "concept", "weight_delta": 1.0}],
+              "edgesToCreateOrUpdate": [{"source": "Python", "target": "Programming", "relation": "is_a", "weight_delta": 0.5}]
+            }
+
+            Transcript:
+            $transcript
+        """.trimIndent()
+
+        return try {
+            // Call Gemini without grounding (internal task)
+            val rawResponse = geminiService.generateResponse(prompt = prompt, enableGrounding = false)
+            val jsonString = rawResponse.replace("```json", "").replace("```", "").trim()
+
+            val result = consolidationJson.decodeFromString<ConsolidationResult>(jsonString)
+
+            // 1. Insert Summary to Archival (Very High Importance)
+            archiveFactWithEmbedding(embeddingProvider, "Daily Summary: ${result.summary}", "system", 0.95f)
+
+            // 2. Insert Archival Facts
+            result.newArchivalFacts.forEach { fact ->
+                archiveFactWithEmbedding(embeddingProvider, fact.content, "system", fact.importance)
+            }
+
+            val now = Clock.System.now().toEpochMilliseconds()
+
+            // 3. Update or Insert Nodes
+            result.nodesToCreateOrUpdate.forEach { node ->
+                val existing = database.jarvisDatabaseQueries.getNodeByName(node.name).executeAsOneOrNull()
+                if (existing != null) {
+                    database.jarvisDatabaseQueries.updateKnowledgeNodeWeight(node.weight_delta.toDouble(), now, existing.id)
+                } else {
+                    // Insert new node (id is auto-generated)
+                    database.jarvisDatabaseQueries.insertKnowledgeNode(node.name, node.type, null, now, now)
+                    // Then update its weight if we wanted to dynamically set it, but default is 1.0.
                 }
-                
-                Transcript:
-                $transcript
-            """.trimIndent()
+            }
 
-            try {
-                // Call Gemini without grounding (internal task)
-                val rawResponse = geminiService.generateResponse(prompt = prompt, enableGrounding = false)
-                val jsonString = rawResponse.replace("```json", "").replace("```", "").trim()
-                
-                val result = consolidationJson.decodeFromString<ConsolidationResult>(jsonString)
-                
-                // 1. Insert Summary to Archival (Very High Importance)
-                archiveFactWithEmbedding(embeddingProvider, "Daily Summary: ${result.summary}", "system", 0.95f)
-                
-                // 2. Insert Archival Facts
-                result.newArchivalFacts.forEach { fact ->
-                    archiveFactWithEmbedding(embeddingProvider, fact.content, "system", fact.importance)
-                }
+            // 4. Update or Insert Edges
+            result.edgesToCreateOrUpdate.forEach { edge ->
+                val sourceNode = database.jarvisDatabaseQueries.getNodeByName(edge.source).executeAsOneOrNull()
+                val targetNode = database.jarvisDatabaseQueries.getNodeByName(edge.target).executeAsOneOrNull()
 
-                val now = Clock.System.now().toEpochMilliseconds()
-
-                // 3. Update or Insert Nodes
-                result.nodesToCreateOrUpdate.forEach { node ->
-                    val existing = database.jarvisDatabaseQueries.getNodeByName(node.name).executeAsOneOrNull()
-                    if (existing != null) {
-                        database.jarvisDatabaseQueries.updateKnowledgeNodeWeight(node.weight_delta.toDouble(), now, existing.id)
-                    } else {
-                        // Insert new node (id is auto-generated)
-                        database.jarvisDatabaseQueries.insertKnowledgeNode(node.name, node.type, null, now, now)
-                        // Then update its weight if we wanted to dynamically set it, but default is 1.0.
+                if (sourceNode != null && targetNode != null) {
+                    try {
+                        // Try insert first (IGNORE if exists)
+                        database.jarvisDatabaseQueries.insertKnowledgeEdge(sourceNode.id, targetNode.id, edge.relation, 1.0, now)
+                        // Then increment weight
+                        database.jarvisDatabaseQueries.updateKnowledgeEdgeWeight(edge.weight_delta.toDouble(), sourceNode.id, targetNode.id)
+                    } catch(e: Exception) {
+                        com.skyliner2008.jarvis.logError("DreamEngine", "Edge update failed", e)
                     }
                 }
+            }
 
-                // 4. Update or Insert Edges
-                result.edgesToCreateOrUpdate.forEach { edge ->
-                    val sourceNode = database.jarvisDatabaseQueries.getNodeByName(edge.source).executeAsOneOrNull()
-                    val targetNode = database.jarvisDatabaseQueries.getNodeByName(edge.target).executeAsOneOrNull()
-                    
-                    if (sourceNode != null && targetNode != null) {
-                        try {
-                            // Try insert first (IGNORE if exists)
-                            database.jarvisDatabaseQueries.insertKnowledgeEdge(sourceNode.id, targetNode.id, edge.relation, 1.0, now)
-                            // Then increment weight
-                            database.jarvisDatabaseQueries.updateKnowledgeEdgeWeight(edge.weight_delta.toDouble(), sourceNode.id, targetNode.id)
-                        } catch(e: Exception) {
-                            com.skyliner2008.jarvis.logError("DreamEngine", "Edge update failed", e)
-                        }
-                    }
-                }
-
-                // 5. Archive raw transcript ก่อนลบ — กันข้อมูลดิบหายถาวร
-                //    ถ้า LLM consolidation ให้ผลเพี้ยน/หลอน
-                val transcriptArchive = if (transcript.length > 20000) {
-                    transcript.take(20000) + "\n...[truncated]"
-                } else transcript
+            // 5. Archive raw transcript ก่อนลบ — กันข้อมูลดิบหายถาวรถ้า LLM consolidation ให้ผลเพี้ยน/หลอน
+            //    เก็บครบเป็นแถวละไม่เกิน RAW_TRANSCRIPT_PART_CHARS (เดิมตัดทิ้งเกิน 20k ตัวอักษร)
+            //    ไม่ embed — query ใน JarvisDatabase.sq ข้ามแถวที่ขึ้นต้นด้วย RAW_TRANSCRIPT_PREFIX
+            val parts = chunkByBudget(transcript.split('\n'), RAW_TRANSCRIPT_PART_CHARS) { it.length + 1 }
+            parts.forEachIndexed { i, lines ->
+                val label = if (parts.size > 1) "[${i + 1}/${parts.size}] " else ""
                 archiveFact(
-                    content = "Raw Transcript (pre-sleep): $transcriptArchive",
+                    content = "$RAW_TRANSCRIPT_PREFIX $label${lines.joinToString("\n")}",
                     sourceRole = "system",
                     importance = 0.2f
                 )
-
-                // 6. Delete processed messages from Working Memory
-                val messageIds = oldMessages.map { it.id }
-                if (messageIds.isNotEmpty()) {
-                    database.jarvisDatabaseQueries.deleteMessagesByIds(messageIds)
-                }
-
-                // 7. บันทึกเวลา consolidation ล่าสุด — ใช้แสดงใน Diagnostics
-                database.jarvisDatabaseQueries.insertSetting("last_sleep_cycle_at", now.toString())
-
-                true
-            } catch(e: Exception) {
-                com.skyliner2008.jarvis.logError("DreamEngine", "Sleep cycle failed: ${e.message}", e)
-                false
             }
+
+            // 6. Delete processed messages from Working Memory
+            val messageIds = oldMessages.map { it.id }
+            if (messageIds.isNotEmpty()) {
+                database.jarvisDatabaseQueries.deleteMessagesByIds(messageIds)
+            }
+
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.skyliner2008.jarvis.logError("DreamEngine", "Sleep cycle failed: ${e.message}", e)
+            false
         }
     }
+
+    companion object {
+        /** ChatController เริ่ม sleep cycle เมื่อแชทมีข้อความถึงจำนวนนี้ */
+        const val SLEEP_TRIGGER_MESSAGES = 200L
+        /** ข้อความล่าสุดที่คงไว้ใน Working Memory หลัง sleep cycle */
+        const val SLEEP_KEEP_RECENT = 100L
+        /** ตัวอักษรของบทสนทนาต่อการเรียก LLM หนึ่งครั้ง (~20k token) */
+        const val SLEEP_BATCH_CHARS = 60_000
+        /** Raw Transcript แบ่งเก็บเป็นแถวละไม่เกินจำนวนตัวอักษรนี้ */
+        private const val RAW_TRANSCRIPT_PART_CHARS = 20_000
+        /** ต้องตรงกับ `NOT LIKE 'Raw Transcript (pre-sleep):%'` ใน JarvisDatabase.sq */
+        private const val RAW_TRANSCRIPT_PREFIX = "Raw Transcript (pre-sleep):"
+
+        private const val BACKFILL_BATCH = 50
+        /** ~90 ครั้ง/นาที — ไม่ชน rate limit ของ Gemini embedding */
+        private const val CLOUD_EMBED_GAP_MS = 700L
+    }
+}
+
+/**
+ * แบ่ง [items] ตามลำดับเดิมเป็นชุดที่ขนาดรวม ([size]) ไม่เกิน [budget]
+ * ชิ้นที่ใหญ่เกิน budget เองได้ชุดของตัวเอง (ไม่ตัดกลางชิ้น)
+ */
+internal fun <T> chunkByBudget(items: List<T>, budget: Int, size: (T) -> Int): List<List<T>> {
+    val out = mutableListOf<List<T>>()
+    var current = mutableListOf<T>()
+    var used = 0
+    for (item in items) {
+        val s = size(item)
+        if (current.isNotEmpty() && used + s > budget) {
+            out += current
+            current = mutableListOf()
+            used = 0
+        }
+        current += item
+        used += s
+    }
+    if (current.isNotEmpty()) out += current
+    return out
 }

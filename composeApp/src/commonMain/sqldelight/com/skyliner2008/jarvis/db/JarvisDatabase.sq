@@ -34,11 +34,12 @@ CREATE TABLE IF NOT EXISTS CoreMemory (
 CREATE TABLE IF NOT EXISTS ArchivalMemory (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     content TEXT NOT NULL,
-    embedding_json TEXT,         -- JSON array of floats (Gemini embedding)
+    embedding_json TEXT,         -- JSON array of floats (768 dims)
     source_role TEXT NOT NULL,   -- "user" | "model" | "system"
     importance REAL NOT NULL DEFAULT 0.5,
     timestamp INTEGER NOT NULL,
-    access_count INTEGER NOT NULL DEFAULT 0
+    access_count INTEGER NOT NULL DEFAULT 0,
+    embedding_model TEXT         -- EmbeddingProvider.vectorSpace ของ embedding_json (P19)
 );
 
 -- ═══════════════════════════════════════════════════════════════
@@ -189,23 +190,39 @@ DELETE FROM CoreMemory WHERE key = ?;
 -- Queries: ArchivalMemory
 -- ═══════════════════════════════════════════════════════════════
 insertArchival:
-INSERT INTO ArchivalMemory(content, embedding_json, source_role, importance, timestamp)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO ArchivalMemory(content, embedding_json, embedding_model, source_role, importance, timestamp)
+VALUES (?, ?, ?, ?, ?, ?);
 
 getArchivalRecent:
 SELECT * FROM ArchivalMemory ORDER BY timestamp DESC LIMIT :limit;
 
+-- ใช้เมื่อ embed query ไม่ได้ (JarvisMemoryManager.getTopArchivalFacts) — ไม่ส่ง Raw Transcript ~20k ตัวอักษรกลับไปเป็นคำตอบ
 getArchivalByImportance:
-SELECT * FROM ArchivalMemory ORDER BY importance DESC LIMIT :limit;
+SELECT * FROM ArchivalMemory
+WHERE content NOT LIKE 'Raw Transcript (pre-sleep):%'
+ORDER BY importance DESC LIMIT :limit;
 
 updateArchivalAccess:
 UPDATE ArchivalMemory SET access_count = access_count + 1 WHERE id = ?;
 
-getArchivalWithEmbeddings:
-SELECT * FROM ArchivalMemory WHERE embedding_json IS NOT NULL ORDER BY importance DESC;
+-- Raw Transcript ของ sleep cycle (JarvisMemoryManager.RAW_TRANSCRIPT_PREFIX) เป็นข้อมูลสำรอง ~20k ตัวอักษร —
+-- ไม่ค้นและไม่ embed (ยาวเกิน context ที่ตัดไว้: เครื่องจริงใช้ 9 วิ/แถว และ vector แทนแค่ต้นบทสนทนา)
+getArchivalEmbeddingsInSpace:
+SELECT * FROM ArchivalMemory
+WHERE embedding_json IS NOT NULL AND embedding_model = ?
+  AND content NOT LIKE 'Raw Transcript (pre-sleep):%'
+ORDER BY importance DESC;
+
+-- แถวที่ยังไม่มี vector ของโมเดลนี้ (ไม่มีเลย, ของเก่าไม่ระบุโมเดล หรือของโมเดลอื่น)
+getArchivalNeedingEmbedding:
+SELECT id, content FROM ArchivalMemory
+WHERE (embedding_json IS NULL OR embedding_model IS NULL OR embedding_model != :model)
+  AND content NOT LIKE 'Raw Transcript (pre-sleep):%'
+ORDER BY importance DESC
+LIMIT :limit;
 
 updateArchivalEmbedding:
-UPDATE ArchivalMemory SET embedding_json = ? WHERE id = ?;
+UPDATE ArchivalMemory SET embedding_json = ?, embedding_model = ? WHERE id = ?;
 
 -- ═══════════════════════════════════════════════════════════════
 -- Queries: KnowledgeNode

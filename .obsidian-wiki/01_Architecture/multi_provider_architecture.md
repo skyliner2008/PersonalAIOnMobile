@@ -84,10 +84,10 @@
 - **Alternative**: `bge-m3` — hybrid dense/sparse, 1024d, multi-lingual
 
 ### Mobile
-- **Offline**: `LocalOnnxProvider` — `paraphrase-multilingual-MiniLM-L12-v2` (q4 ONNX, ~117MB), native 384d → `fitToTargetDimension(768)` (pad + L2-norm), รองรับภาษาไทย + 50+ ภาษา
-- **Cloud**: `GeminiEmbeddingProvider` — cascade `gemini-embedding-001` (3072d → Matryoshka truncate to 768d) → fallback `text-embedding-004` (768d), L2-normalized
-  - หมายเหตุ: deprecated `embedding-001` ถูกถอดออก (404'd ตั้งแต่ 2026-04)
-- **Resolution**: Offline-first → Cloud fallback (ทุก provider คืน 768d L2-norm จึง interchangeable ใน HNSW เดียวกัน)
+- **Offline**: `LocalOnnxEmbeddingProvider` — **EmbeddingGemma 2** (ส่วนข้อความ, q4 ONNX ~205MB รวม tokenizer), native 768d, task prefix query/document — ดู [[LocalEmbeddingSystem]] (เดิม MiniLM-L12-v2 จนถึง 2026-10-13)
+- **Cloud**: `GeminiEmbeddingProvider` — `gemini-embedding-001` (3072d → Matryoshka truncate to 768d), L2-normalized
+  - หมายเหตุ: `embedding-001` ถูกถอด (404 ตั้งแต่ 2026-04) · `text-embedding-004` ถูกปิด 14 ม.ค. 2026 จึงถอดออกจาก cascade
+- **Resolution**: Offline-first → Cloud fallback · ทุก provider คืน 768d L2-norm **แต่คนละ vector space** — มือถือบันทึก `ArchivalMemory.embedding_model` (`vectorSpace`) และค้นเฉพาะแถวของโมเดลเดียวกัน, แถวของโมเดลอื่นถูก re-embed อัตโนมัติ
 
 ### Dimension Normalization
 ทุก provider ผ่าน `fitDimensions()` / `fitToTargetDimension()` ก่อนเก็บลง HNSW:

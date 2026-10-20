@@ -1123,6 +1123,7 @@ class GeminiService(
                         })
                     })
                 }
+                NetworkErrors.markReached()
                 if (res.status.isSuccess()) {
                     val resp: GeminiResponse = res.body()
                     val text = extractAllTextFromResp(resp).ifBlank { "⚠️ No response" }
@@ -1169,7 +1170,13 @@ class GeminiService(
                 // เดิมถูกจับเป็น Exception แล้วสลับโมเดลไล่ทั้ง chain ทั้งที่งานถูกยกเลิกไปแล้ว (logcat 2026-09-24 00:43)
                 throw e
             } catch (e: Exception) {
-                logError("GeminiService", "Generate response failed (model=$modelName, timeout=${timeout}ms)", e)
+                // the cause on the line itself: "timeout=20000ms" alone read as a timeout when DNS had failed in 6 ms
+                logError("GeminiService", "Generate response failed (model=$modelName, timeout=${timeout}ms): ${e::class.simpleName}: ${e.message?.take(160)}", e)
+                // no network: a longer wait, another key or another model all fail the same way
+                if (NetworkErrors.isUnreachable(e)) {
+                    NetworkErrors.markUnreachable()
+                    return "⚠️ Error: ไม่มีอินเทอร์เน็ต (${e::class.simpleName})"
+                }
                 // Interactive/chat paths may retry once with a longer timeout. Alert paths must
                 // fail fast so one slow Gemini request cannot hold the notification/voice pipeline.
                 if (retryLongerOnTimeout && !retriedLonger) {

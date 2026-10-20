@@ -164,6 +164,33 @@ class LiveWorkerTest {
     }
 
     @Test
+    fun `no network stops the job without resting a model`() {
+        // logcat 2026-10-14 03:01: three models "failed" in 48 ms on a DNS outage and were rested 2 minutes each
+        val dns = LiveWorker.Outcome.Failed(LiveWorker.Stage.CONNECT,
+            "UnknownHostException: Unable to resolve host \"generativelanguage.googleapis.com\": No address associated with hostname")
+        assertEquals(LiveWorker.Next.OFFLINE, LiveWorker.nextStep(dns))
+
+        val offline = io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+            engine {
+                config {
+                    dns(object : okhttp3.Dns {
+                        override fun lookup(hostname: String): List<java.net.InetAddress> =
+                            throw java.net.UnknownHostException("Unable to resolve host \"$hostname\": No address associated with hostname")
+                    })
+                }
+            }
+            install(io.ktor.client.plugins.websocket.WebSockets)
+        }
+        val before = LiveWorker.usableModels(LiveWorker.Kind.THINKING)
+        val answer = runBlocking { LiveWorker.ask(offline, listOf("k"), "วิเคราะห์", "S", LiveWorker.Kind.THINKING, 10_000) }
+        offline.close()
+        assertEquals(null, answer)
+        assertEquals(before, LiveWorker.usableModels(LiveWorker.Kind.THINKING), "no model rested")
+        assertTrue(com.skyliner2008.jarvis.data.NetworkErrors.isDown())
+        com.skyliner2008.jarvis.data.NetworkErrors.resetForTesting()
+    }
+
+    @Test
     fun `the setup asks for audio with the answer tool, and search only for search jobs`() {
         val general = Json.parseToJsonElement(LiveWorker.setupJson("gemini-3.8-live", LiveWorker.Kind.GENERAL, "สรุปสั้นๆ")).jsonObject["setup"]!!.jsonObject
         assertEquals("models/gemini-3.8-live", general["model"]!!.jsonPrimitive.content)

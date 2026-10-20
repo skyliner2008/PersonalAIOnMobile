@@ -715,8 +715,17 @@ class JarvisOrchestrator(
     suspend fun performSleepCycle(): Boolean {
         // ใช้ EmbeddingProvider สำหรับ embedding + GeminiService สำหรับ LLM consolidation
         val provider = embeddingRegistry.resolve()
-        return memoryManager.performSleepCycle(provider, geminiService)
+        val ok = memoryManager.performSleepCycle(provider, geminiService)
+        memoryManager.backfillEmbeddings(provider)
+        return ok
     }
+
+    /**
+     * สร้าง vector ใหม่ให้ความจำที่ยังไม่มี vector ของโมเดลปัจจุบัน
+     * (เช่น หลังเปลี่ยนจาก MiniLM/Gemini มาใช้ EmbeddingGemma 2 ในเครื่อง)
+     */
+    suspend fun reembedMemory(): Int =
+        memoryManager.backfillEmbeddings(embeddingRegistry.resolve())
 
     private fun supportsNativeTools(model: String): Boolean =
         com.skyliner2008.jarvis.data.ModelConfig.supportsNativeTools(model)
@@ -805,18 +814,17 @@ class JarvisOrchestrator(
 
     override suspend fun onRememberFact(key: String, value: String, importance: String) {
         memoryManager.setCoreMemory(key, value)
-        // Also archive as a long-term fact with embeddings
-        val provider = embeddingRegistry.resolve()
-        memoryManager.archiveFactWithEmbedding(
-            embeddingProvider = provider,
-            content = "$key: $value",
-            sourceRole = "system",
-            importance = if (importance.lowercase() == "high") 0.9f else 0.5f
-        )
+        // ความจำระยะยาว 1 แถวพร้อม vector — เดิมบันทึก 2 แถว ("key: value" มี vector + value ไม่มี vector ที่ backfill ทำทีหลัง)
+        // ได้ fact ซ้ำความหมาย (#15/#16 cosine 0.954, 2026-10-13) · เก็บแค่ value: ประโยคไทยค้นได้ดีกว่ามี key อังกฤษนำหน้า
         val imp = when (importance.lowercase()) {
             "high" -> 0.9f; "low" -> 0.3f; else -> 0.6f
         }
-        memoryManager.archiveFact(value, "model", imp)
+        memoryManager.archiveFactWithEmbedding(
+            embeddingProvider = embeddingRegistry.resolve(),
+            content = value,
+            sourceRole = "system",
+            importance = imp
+        )
         com.skyliner2008.jarvis.logDebug("Orchestrator", "SideEffect: Remembered $key = $value")
     }
 

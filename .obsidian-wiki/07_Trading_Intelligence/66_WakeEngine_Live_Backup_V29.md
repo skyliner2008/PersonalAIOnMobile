@@ -219,5 +219,13 @@ sanitize, ป้าย TF, รูปแบบราคา, swing pivot, 30m, PDH
   ยืนยันบนเครื่อง: log `BootReceiver: MY_PACKAGE_REPLACED — restarting JarvisAutomationService` แล้ว `▶ BTCUSDT@15m ตลาดเปิด — เริ่มสแกน`
   ภายใน 30 วิหลังติดตั้ง
 
+- **logcat 2026-10-14** ([[../00_System/log]] 2026-10-14):
+  - เน็ตหลุด (DNS) ไม่นับว่าโมเดลเสีย: `LiveWorker` → `Next.OFFLINE` หยุดทันทีไม่พักโมเดล · `GeminiService` ไม่ไล่ key/โมเดล ·
+    `generateAiText` หยุด chain · แจ้งแบบเงียบด้วย `WakeAiFallback.NOTICE_OFFLINE_TH` ("📵 มือถือต่ออินเทอร์เน็ตไม่ได้ …")
+  - เสียงแจ้งเตือน Live 3.1 ปิด session เมื่อได้ `generationComplete` (เดิมรอ `turnComplete` ที่โมเดลส่งหลังเสียงเล่นจบ → ปิดด้วย
+    `AUDIO_STREAM_IDLE_TIMEOUT` ทุกครั้ง) · `AudioTrack.play()` หลัง chunk แรก
+  - prompt มีบรรทัด "สรุปทิศโครงสร้าง" (`K_TF_TRENDS`) + กติกาห้ามอ้างทิศ TF ขัดกับบรรทัดนั้น / SELL ในขาลง = ตามเทรนด์ / CONFIDENCE =
+    ความมั่นใจว่าไปทาง BIAS (NEUTRAL = 0) — หลัง AI เขียน "ทุกไทม์เฟรมขาลง" ตอน H4 ขาขึ้น และ "SELL ขัดกับขาลง"
+
 **ยังไม่ได้แก้**
 - NOTIFY ที่ BUY/SELL แต่ระดับราคาถูก `sanitize` ตัดทิ้งหมด ยังแจ้งต่อโดยไม่มีระดับ

@@ -9,8 +9,11 @@ import io.ktor.client.*
  *
  * Resolve provider ตาม settings:
  *   1. User preference (ถ้าเลือกไว้)
- *   2. Local ONNX (ถ้าพร้อมใช้งาน — offline first)
+ *   2. Local EmbeddingGemma 2 ผ่าน ONNX (ถ้าพร้อมใช้งาน — offline first)
  *   3. Gemini (cloud fallback)
+ *
+ * provider แต่ละตัวอยู่คนละ vector space — ความจำที่บันทึกด้วย provider หนึ่ง
+ * ค้นด้วยอีก provider ไม่ได้จนกว่าจะ re-embed (JarvisMemoryManager.backfillEmbeddings)
  *
  * @since 2026-04-29
  */
@@ -65,24 +68,6 @@ class EmbeddingProviderRegistry(
         return NoopEmbeddingProvider
     }
 
-    /**
-     * Fallback chain — ลอง embed ตาม priority จนสำเร็จ
-     *
-     * Always returns a 768-dim L2-normalized vector (or empty list).
-     * Each provider already calls fitToTargetDimension internally; we
-     * defensively re-fit here in case a future provider forgets to.
-     */
-    suspend fun embedWithFallback(text: String, taskType: String = "RETRIEVAL_DOCUMENT"): List<Float> {
-        for (provider in allProviders) {
-            if (!provider.isAvailable()) continue
-            val result = provider.embed(text, taskType)
-            if (result.isNotEmpty()) {
-                return if (result.size == EMBEDDING_TARGET_DIMS) result
-                       else result.fitToTargetDimension(EMBEDDING_TARGET_DIMS)
-            }
-        }
-        return emptyList()
-    }
 }
 
 /** Universal target dimensionality used across all providers + memory store. */
@@ -96,6 +81,8 @@ private object NoopEmbeddingProvider : EmbeddingProvider {
     override val displayName = "None"
     override val isLocal = false
     override val nativeDimensions = EMBEDDING_TARGET_DIMS
+    override val vectorSpace = "none"
+    override val relevanceFloor = 1f
 
     override suspend fun embed(text: String, taskType: String): List<Float> = emptyList()
     override suspend fun isAvailable(): Boolean = false

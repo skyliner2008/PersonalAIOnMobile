@@ -1,3 +1,114 @@
+## 2026-10-20 — ตรวจสอบความถูกต้องของโปรเจค & เตรียมขึ้น GitHub
+- **User Request**: "ตรวจสอบโปรเจค และอัพขึ้น github"
+- **การตรวจสอบ**:
+  - **SQLDelight**: ตรวจสอบ queries ทั้ง 139 รายการ ผ่านครบ 100% (`python -X utf8 tools/verify_sqldelight_queries.py`)
+  - **Unit Tests**: รัน `./gradlew test` ผ่านครบทุกโมดูล (54 actionable tasks, BUILD SUCCESSFUL ใน 5m 16s)
+  - **Security & Secrets**: ตรวจสอบ diff และ staged files ไม่พบ API keys, secrets หรือ credentials หลุด
+  - **Git & Push**: ตรวจสอบ remote `origin/main` และทดสอบ push dry-run เรียบร้อย
+- **บันทึกการเปลี่ยนแปลงที่นำขึ้น**:
+  - อัปเกรดระบบ Local Embedding เป็น EmbeddingGemma 2 (`GemmaBpeTokenizer.kt`, vector space separation, DB migration 19 & 20)
+  - ปรับปรุง Memory Sleep Cycle รองรับ batching และป้องกัน re-embed raw transcripts
+  - ปรับปรุงรอบการสแกน Automation Tick ให้ตรงนาฬิกา (วินาทีที่ 3 และ 33)
+  - ปรับปรุงการจัดการข้อผิดพลาดทางเครือข่าย (`NetworkErrors.kt`) ไม่พักโมเดลเมื่อเน็ตหลุด
+  - ปรับปรุง Live 3.1 `generationComplete` และเสียงแจ้งเตือน
+  - อัปเดตเอกสารระบบใน `.obsidian-wiki` และ `README.md`
+
+## 2026-10-14 — ตรวจ logcat 13–14 ต.ค.: รอบสแกนตรงนาฬิกา · Live generationComplete · เน็ตหลุด · ตรวจคำตัดสิน AI กับกราฟจริง
+- **User Request**: "ตรวจสอบการทำงานของ app จากไฟล์ log" → "ปรับปรุงได้ทั้งหมด และตรวจสอบความถูกต้องของการวิเคราะห์กราฟด้วย ว่าที่ SKIP, Buy, Sell
+  ถูกต้องตามหลักการหรือไม่"
+- **logcat** (00:50–03:14 ไทย มีรายละเอียด, ก่อนหน้านั้นถูก buffer เขียนทับ): ไม่มี crash/ANR · ปลุก XAUUSD 15M 23 ครั้ง · Live worker ตอบ 22/22
+  (เฉลี่ย 3.6 วิ) · SKIP 20 · NOTIFY SELL 2 (เสียงครบ) · AI ล้ม 1 (DNS หาย 03:01–03:04) · wake lock ทำงานตอนจอดับทั้งคืน
+- **แก้ 1 — รอบสแกนตรงนาฬิกา** (`AutomationTick`, androidMain/service): เดิม `delay(30 s)` หลังทำงานเสร็จ → รอบจริง 63–68 วิ เลื่อนในนาที
+  แท่ง 15m ที่ปิด 01:00 ถูกเห็น 01:00:18 … 03:00 ถูกเห็น 03:01:03 · ตอนนี้ tick ที่วินาที 3 และ 33 ของนาที (`delayToNext`) และ job ถึงรอบเมื่อ
+  ผ่านไป ≥ interval − 15 วิ (`isDue` — `last_run_at` ถูกประทับหลังเริ่ม tick) → job 1 นาทีรันทุกนาทีที่วินาทีที่ 3 · backoff ตอนเน็ตล่มเหมือนเดิม
+- **แก้ 2 — Live 3.1 `generationComplete`**: `turnComplete` ไม่เคยมา (`turnComplete=-1`) ทุกการแจ้งเตือนจบด้วย `AUDIO_STREAM_IDLE_TIMEOUT` —
+  เอกสาร Gemini: โมเดลที่คิดว่าเล่นเสียงแบบ realtime ส่ง `turnComplete` หลังเสียงเล่นจบ แต่ส่ง `generationComplete` ทันทีที่สร้างครบ ·
+  `LiveServerContent.generationComplete` + `LiveVoiceAlertEngine` ปิด socket เมื่อได้ (คิวเสียงเล่นต่อจนจบ) · log/RESULT มี `generationComplete=`
+  · `AudioTrack.play()` หลังได้ chunk แรก (เดิม play ตอนว่าง → `disabled due to previous underrun, restarting` ทั้ง 2 ครั้ง)
+- **แก้ 3 — เน็ตหลุดไม่ใช่โมเดลเสีย** (`data/NetworkErrors.kt`: `isUnreachable` ไล่ cause, `markUnreachable/markReached/isDown`):
+  `LiveWorker.nextStep` → `Next.OFFLINE` เมื่อ CONNECT ล้มเพราะ DNS/route → หยุด ไม่พักโมเดล (เดิมพักทั้ง 3 ตัว 2 นาที) · log
+  `⌛ no answer in 30000ms` ขึ้นเฉพาะตอนหมดเวลาจริง (เดิมขึ้นหลัง 48 ms) · `⏭ no worker model answered` · `GeminiService` บรรทัด error มี
+  ชนิด exception + ข้อความ, เน็ตหลุด → คืนทันทีไม่ไล่ key/โมเดล/timeout ยาว · `generateAiText` หยุด chain เมื่อ `isDown()` ·
+  `LiveGeminiService.isNetworkUnreachableException` ใช้ตัวกลาง
+- **แก้ 4 — ข้อความแจ้งผู้ใช้**: `WakeAiFallback.noticeTh(offline)` → "📵 มือถือต่ออินเทอร์เน็ตไม่ได้ AI จึงวิเคราะห์การปลุกนี้ไม่ได้ …"
+  (เดิมบอกว่า Live worker/โมเดลแชทไม่ตอบ)
+- **ตรวจคำตัดสินกับกราฟจริง** (มือถือไม่ได้ต่อ adb → แท่ง OANDA:XAUUSD จาก TradingView, ทิศตามนิยามของแอป) — เครื่องมือใหม่
+  `tools/logcat_wake_verdict_audit.py` ([[../07_Trading_Intelligence/67_Device_Wake_Alert_Audit]] "ผลการตรวจ 2026-10-14"):
+  ทำตามกติกาครบ (NOTIFY ทั้งสองเป็น SELL ตาม H1/M15 ขาลง, BUY ทุกครั้งถูก SKIP เพราะสวน H1/M15) แต่ **เหตุผลผิดข้อมูล 2 ครั้ง** (00:50 "ทุกไทม์เฟรม
+  ขาลง" ทั้งที่ H4 ขาขึ้น · 01:50 "สัญญาณ SELL ขัดกับ H1/M15 ที่เป็นขาลง") และ CONFIDENCE ของ SKIP/NEUTRAL ไม่มีความหมายแน่นอน (70/50/40%)
+  → **แก้ prompt**: `AnticipationEngine.K_TF_TRENDS` + `WakePrompt.trendLine` = บรรทัด "สรุปทิศโครงสร้าง … D1 ขาขึ้น · H4 ขาขึ้น · H1 ขาลง …"
+  + กติกายึดบรรทัดนั้น/ห้ามเหมา "ทุกไทม์เฟรม" + "SELL ในขาลง = ตามเทรนด์ ไม่ใช่ขัดแย้ง; ซ้ำมุมมองเดิมให้บอกตรงๆ" + CONFIDENCE = ความมั่นใจว่าราคาไป
+  ทาง BIAS ก่อน SL (NEUTRAL = 0)
+- **Verify**: 721 เทสต์ผ่าน (ข้าม 17) · ใหม่ `AutomationTickTest` 3 (จำลอง 2 ชม.: รัน 120 ครั้ง ทุกนาทีที่วินาที 3), `NetworkErrorsTest` 3,
+  `WakePromptTrendLineTest` 4, `LiveWorkerTest` +1 (OkHttp ที่ DNS ล้ม → ไม่มีโมเดลถูกพัก, `isDown`) · ยังไม่ได้ติดตั้งบนมือถือ
+- **ข้อเสนอที่ยังไม่ทำ (เป็นการตัดสินใจเชิงกลยุทธ์)**: (1) SELL ทั้งสองเข้าที่ 27–30% ของกรอบ H1 24 ชม. (Discount) หลังราคาเพิ่งเด้งแรงจาก PDL — ราคาวิ่ง
+  ในกรอบ 1.6 ATR ต่อ 2.5 ชม. ไม่ชน ±1 ATR · (2) 00:50–01:06 ราคากวาด PDL ที่ 0–3% ของกรอบ + H4 ขาขึ้น แล้ววิ่ง +2.6 ATR ใน 10 นาที — กติกา
+  "ห้ามสวน H1/M15" ทำให้พลาด · (3) ปลุกจากปัจจัย M1 อย่างเดียว 7/23 ครั้ง ได้ NOTIFY 1 (01:08) ที่ไม่ไปไหน
+
+## 2026-10-13 — Embedding ในเครื่อง: MiniLM-L12-v2 → EmbeddingGemma 2 · แยก vector space ต่อโมเดล
+- **User Request**: "ตรวจสอบ โปรเจค เกี่ยวกับ ระบบ embedding ถ้าฉันต้องการเปลี่ยนจาก ONNX model เป็น EmbeddingGemma 2" → "ไม่ต้อง ทดสอบ
+  เปลี่ยนระบบเป็น EmbeddingGemma 2 ได้เลย pull code ล่าสุด ขึ้น github ก่อน" (push งาน vision ค้างไว้เป็น `72f4ea7` ก่อนเริ่ม)
+- **โมเดล**: `onnx-community/embeddinggemma-2-ONNX` (pin commit `daa72c5…`) ส่วนข้อความ q4 — `model_q4.onnx` + `model_q4.onnx_data` (external data
+  ต้องชื่อเดิมข้างกัน) + tokenizer.json · output `sentence_embedding` 768d · ช่อง `image/video/audio_features` ส่ง tensor ว่าง [0, 512] ·
+  ตัดที่ 2048 token · ไฟล์อยู่ `filesDir/embeddinggemma2/` · ลบไฟล์ MiniLM เดิม (~415 MB) อัตโนมัติ · ดาวน์โหลดลง `.part` แล้ว rename
+- **Tokenizer** `GemmaBpeTokenizer.kt` (แทน `LocalKotlinTokenizer`): BPE แบบ heap ของ HF (ของเดิมวนทุก merge — 515k รอบต่อข้อความ), byte fallback,
+  `<bos>`/`<eos>`, ไม่เติม ▁ นำหน้า · อ่าน tokenizer.json แบบ stream (`android.util.JsonReader`) → cache `tokenizer.bin` 6 MB
+- **Task prefix**: `LocalOnnxEmbeddingProvider.promptFor()` — query `task: search result | query: `, document `title: none | text: `
+  (เดิม `taskType` ถูกส่งมาแต่ไม่ใช้)
+- **แยก vector space** (ปัญหาเดิม: vector MiniLM กับ Gemini ปนกันในตารางเดียว): `EmbeddingProvider.vectorSpace` + `relevanceFloor` ·
+  DB P19 `ArchivalMemory.embedding_model` · ค้นด้วย `getArchivalEmbeddingsInSpace` · `backfillEmbeddings()` re-embed ทุกแถวที่ไม่ใช่โมเดลปัจจุบัน
+  (เดิมไม่มีใครเรียก) — เรียกตอนเปิดแอป, หลังดาวน์โหลด, หลัง sleep cycle · `relevanceFloor` EmbeddingGemma 2 = 0.70, Gemini 0.65
+- **Gemini embedding**: ถอด `text-embedding-004` (ปิด 14 ม.ค. 2026) เหลือ `gemini-embedding-001` · ลบ `embedWithFallback` (ไม่มีคนใช้ + ปน space)
+- **UI**: Settings → "Download Local Model (205MB)" / "✓ EmbeddingGemma 2 Ready"
+- **Verify**: 698 เทสต์ผ่าน (ข้าม 17) · `GemmaBpeTokenizerTest` +9 (`matchesHuggingFaceTokenizer` ตรง HF 613 ข้อความ เมื่อตั้ง `EG2_TOKENIZER_DIR`) ·
+  `LocalEmbeddingPromptTest` +4 · ORT 1.23.0 (Python) ให้ผลเท่า 1.31 · บนมือถือ (push ไฟล์ผ่าน adb): DB → v20, re-embed 16 แถวครบ, vector เทียบ PC
+  cosine 0.992–0.998, `tokenizer.bin` ตรง tokenizer.json ทุกส่วน, โหลดครั้งแรก 3.5 วิ / ครั้งต่อไป 1.2 วิ + session 0.25 วิ
+- **ยังไม่ได้ทดสอบ**: ปุ่มดาวน์โหลดบนมือถือ (จอล็อก)
+- **ทดสอบจริงโดยผู้ใช้ 00:47–00:54** (แชท SMC ทองคำ M15 → sleep cycle อัตโนมัติ 2 รอบ เพราะข้อความ ≥ 200):
+  embed 32/52/133 token = 80/118/314 ms · แต่ `embed 2048 tokens in 9339 ms` = "Raw Transcript (pre-sleep)" ~20k ตัวอักษรที่ sleep cycle
+  เก็บไว้เป็นข้อมูลสำรอง (ตั้งใจไม่ embed — `archiveFact`) ถูก `backfillEmbeddings` หยิบไปด้วย · DB มี transcript 7 จาก 23 แถว —
+  re-embed รอบแรก 54 วิ ส่วนใหญ่มาจาก transcript 5 แถว ไม่ใช่เพราะแอปอยู่หลังหน้าล็อกอย่างที่สรุปไว้ตอนแรก
+  - แก้: `getArchivalNeedingEmbedding` และ `getArchivalEmbeddingsInSpace` ข้าม `content LIKE 'Raw Transcript (pre-sleep):%'`
+    (`RAW_TRANSCRIPT_PREFIX` ใน JarvisMemoryManager) — vector ของ transcript ที่ทำไปแล้วไม่ถูกใช้ค้น · ค้นได้ 16 แถว · ติดตั้ง 00:58
+- **log 01:01** ยืนยัน: sleep cycle embed แค่ 132/44/32 token (310/103/80 ms) · transcript #27 ไม่มี vector
+- **"แก้ sleep cycle และ review ตรวจสอบ ระบบ embedding อีกรอบ"**:
+  - **Sleep cycle** (เรียกซ้ำหลังทุกคำตอบ 00:52, 00:54, 01:01 — ค้าง 365 ข้อความ, เรียกเมื่อ ≥ 200 แต่รวบทีละ 100):
+    `performSleepCycle` รวบทุกข้อความยกเว้น `SLEEP_KEEP_RECENT` = 100 ล่าสุดในรอบเดียว · แบ่งชุดละ ≤ `SLEEP_BATCH_CHARS` 60k ตัวอักษร
+    (ชุดละ 1 call; ชุดที่ล้มหยุดทั้งรอบ ข้อความยังอยู่) · `consolidateBatch()` · Raw Transcript เก็บครบเป็นแถวละ ≤ 20k (`[1/3]` …)
+    แทนการตัดทิ้งเกิน 20k · `chunkByBudget()` + `SleepCycleBatchTest` +4 · ChatController ใช้ `SLEEP_TRIGGER_MESSAGES`
+  - **Review embedding** แก้: `loadModel()` Mutex + ข้ามถ้าโหลดแล้ว (กด "✓ Ready" ซ้ำเคยปิด session ที่ re-embed ใช้อยู่) ·
+    ลบไฟล์ MiniLM บน IO thread · `@Volatile` delegate · ไม่กลืน `CancellationException` · backfill local ข้ามแถวที่พลาด
+    (หยุดเมื่อพลาดติด 3) · `getArchivalByImportance` (fallback) ไม่ส่ง transcript · **P20** ล้าง vector ของ transcript 7 แถว
+  - ตรวจ `relevanceFloor` 0.70 กับความจำจริง 19 แถว: อันดับ 1 ถูก 6/6, คำถามที่ไม่มีคำตอบสูงสุด 0.67 · `onnx_data` ถูก mmap
+  - **Verify**: 702 เทสต์ผ่าน (ข้าม 17) · query 139 ผ่าน · มือถือ 01:16: DB → v21, transcript 8 แถวไม่มี vector, ค้นได้ 19 แถว,
+    แชทค้าง 370 ข้อความ → คำตอบถัดไปควรเห็น log `DreamEngine: Sleep cycle: 1/1 batch(es) of 270 messages`
+  - **ยังไม่ทำ**: dedupe ความจำซ้ำ (cosine ≥ 0.95: #4/#9, #15/#16) · ปุ่มดาวน์โหลดบนมือถือยังไม่ได้ทดสอบ
+- **log 01:19–01:23**: กด "✓ Ready" ซ้ำ → `EmbeddingGemma 2 already loaded` (ไม่สร้าง session ใหม่) ✓ · แชทเหลือ 2 ข้อความ
+  (370 → 2 ระหว่าง 01:17–01:20 — ไม่มี log DreamEngine / ไม่มี archive ใหม่ → น่าจะเป็นปุ่ม "Clear chat history" ซึ่งไม่ log) → sleep cycle ใหม่ยังไม่ได้รันจริง
+- **"บรรทัดแรกในแชทเขียนว่า chart block อ่านไม่สำเร็จ"**: โมเดลส่ง `"overlays":"smc"` (string) แต่ `parseChartConfig` อ่านด้วย `.jsonArray`
+  → throw → การ์ดกลายเป็นข้อความ (เป็นมาก่อนแล้ว — คำตอบ 00:52/01:01 ก็พังแต่อยู่ท้ายข้อความ; prompt สอนทั้ง array และ comma-separated)
+  · แก้ `MessageBubble.parseChartConfig` (internal) รับ array / string / comma-separated, lowercase · `ChartCardParseTest` +5 ·
+  707 เทสต์ผ่าน · ติดตั้ง 01:29 — ภาพหน้าจอ 01:30: คำตอบ 01:20 เป็นการ์ดกราฟ XAUUSD 15m + SMC 16 zones
+- **Live เสียงเปลี่ยนกลางเซสชัน** (01:33 — ผู้ใช้: "รอบที่ 2 เสียงพูดเปลี่ยนไป… เป็นเสียงผู้ชาย แต่พูดลงท้ายว่า ค่ะ"):
+  - รอบ 1 ทักทายเสียงปกติ · รอบ 2 อ่านผล `trading_signal_anticipation` 23 วิ (1,120,322 bytes) เป็นเสียงผู้ชาย · ลองใหม่อีก 2 รอบปกติ
+  - **ฝั่งแอปตัดออกได้**: session เดียว `voice=Aoede` ไม่มี reconnect · ไม่มี log `Robot Voice PlaybackParams applied` ·
+    ไม่มี Android TTS · ทั้งสองรอบเล่นผ่าน AudioTrack `0xb400007ac150dd00` ทาง voip path เดียวกัน · Live worker ไม่เล่นเสียง (นับ chunk เฉยๆ)
+  - **markdown/ภาษาอังกฤษไม่ใช่ตัวกระตุ้น**: เซสชัน 01:42 อ่านงบ NVDA 43 วิ (markdown + Electronic Technology/Semiconductors/USD) เสียงปกติ
+  - สรุป: โมเดล `gemini-3.1-flash-live-preview` (preview) สังเคราะห์เสียงหลุดจาก Aoede เป็นครั้งคราว — เนื้อหา/บุคลิกยังเป็นจาวิส ("ค่ะ")
+    แต่เสียงเปลี่ยน · `speech_config.voice_config.prebuilt_voice_config.voice_name` ตรงตามเอกสาร ไม่มีค่าอื่นให้ล็อกเสียง ·
+    ไม่เกี่ยวกับงาน embedding/sleep cycle/การ์ดกราฟ · ยังไม่ได้แก้โค้ด (ทางเลือก: เก็บ WAV เสียงตอบล่าสุดใน debug build ไว้ยืนยันถ้าเกิดอีก)
+- **"การใช้ live มันไม่ได้ใช้ Embedding ใช่หรือเปล่า ควรให้มันใช้หรือไม่"** → ตรวจ: เปิดเซสชันใช้ Core Memory + ประวัติ (ไม่ใช้ embedding) ·
+  `recall_memory` มีใน Live ทุกโปรไฟล์และค้นด้วย EmbeddingGemma 2 แต่คำอธิบายเป็นอังกฤษบรรทัดเดียว + prompt ไม่พูดถึง → ไม่เคยถูกเรียก ·
+  บทพูด Live ลง ChatMessage แต่ sleep cycle เรียกเฉพาะหลังแชทพิมพ์ · มัลติโมดัล (ภาพ/เสียง) ยังไม่คุ้ม → ผู้ใช้: "ทำ 1 และ 2 ได้"
+  1. **Sleep cycle จาก Live**: `JarvisViewModel.triggerSleepCycleIfDue()` ฟัง `orchestrator.liveTurnCompleteFlow` และ `voice.isListening`
+     → false (ปิด Live) · ข้อความ ≥ 200 → `triggerSleepCycle()` · log `Sleep cycle due (live turn|live closed): N messages` ·
+     ล้มเหลว (`performSleepCycle` = false) → ไม่ลองใหม่ 10 นาที (Live จบเทิร์นทุก 10–30 วิ — กันยิง LLM 55k ตัวอักษรรัวตอน 503)
+  2. **Live ใช้ recall_memory**: คำอธิบาย `recall_memory`/`remember_fact` ใน ToolRegistry เป็นไทย บอกว่าใช้เมื่อไร/ห้ามใช้กับอะไร ·
+     `LIVE_RULES` ข้อ 19 LONG-TERM MEMORY + pet prompt ข้อ 15 · `onRememberFact` บันทึกความจำระยะยาวแถวเดียว (value + vector,
+     importance high/medium/low = 0.9/0.6/0.3) — เดิม 2 แถว ("key: value" + value) คือที่มาของคู่ซ้ำ #15/#16
+  - **Verify**: 710 เทสต์ผ่าน (ข้าม 17) · `LiveMemoryRulesTest` +3 · ติดตั้ง 02:03 · ยังไม่ได้ทดสอบเสียงจริง — ลองถาม Live
+    "ฉันชอบเทรดอะไร" ควรเห็น `🔧 Native tool call: recall_memory(...)`
+
 ## 2026-10-10 — Avatar Mode: หน้าทดสอบการมองเห็น (Bounding Box สด) · 👌 ตอนถือของ · cooldown ท่าใหม่
 - **User Request**: "ทำงานได้ดีขึ้น" (log 00:56–00:58: สิ่งของเหลือแค่ ☕ แก้ว 0.55–0.58 และ 🎛️ รีโมต 0.69 ครั้งเดียว) → "ปรับปรุงได้ และ…อยากได้ตัว test
   ภาพจากกล้องแบบเรียลไทม์ที่มี Bounding Box แสดง Face Detection, Hand Detection, Object Detection ซึ่งระบบ Bounding Box มีอยู่แล้วในโปรเจค"

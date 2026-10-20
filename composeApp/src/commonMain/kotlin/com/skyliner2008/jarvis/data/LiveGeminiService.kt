@@ -286,6 +286,11 @@ data class LiveError(
 data class LiveServerContent(
     @SerialName("modelTurn") val modelTurn: LiveModelTurn? = null,
     @SerialName("turnComplete") val turnComplete: Boolean? = null,
+    /**
+     * the model has sent all of this turn. A model that assumes real-time playback holds back [turnComplete] until
+     * the voice would have played out, so a long answer can sit 10 s+ with nothing more to come.
+     */
+    @SerialName("generationComplete") val generationComplete: Boolean? = null,
     val interrupted: Boolean? = null,
     @SerialName("inputTranscription") val inputTranscription: LiveTranscription? = null,
     @SerialName("outputTranscription") val outputTranscription: LiveTranscription? = null
@@ -2065,16 +2070,7 @@ class LiveGeminiService(
     }
 
     /** เน็ตไม่ถึงปลายทาง (DNS/route หาย) — ไม่เกี่ยวกับโมเดลที่เลือก จึงห้ามสลับโมเดลทิ้ง */
-    private fun isNetworkUnreachableException(e: Throwable): Boolean {
-        val name = e::class.simpleName.orEmpty()
-        val msg = e.message.orEmpty().lowercase()
-        return name.contains("UnknownHost") ||
-            name.contains("NoRouteToHost") ||
-            name.contains("ConnectException") ||
-            msg.contains("unable to resolve host") ||
-            msg.contains("no address associated with hostname") ||
-            msg.contains("network is unreachable")
-    }
+    private fun isNetworkUnreachableException(e: Throwable): Boolean = NetworkErrors.isUnreachable(e)
 
     /** แจ้ง server ว่าไมค์หยุดสตรีมชั่วคราว (mute / TTS fallback) ให้ VAD ปิดท้าย utterance ที่ค้าง */
     suspend fun sendAudioStreamEnd(): Boolean = sendIfReady {

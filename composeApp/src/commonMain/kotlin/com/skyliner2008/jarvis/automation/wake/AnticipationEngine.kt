@@ -58,6 +58,8 @@ class AnticipationEngine(
         const val K_MTF = "mtf_context"
         /** H4/H1/M15 เรียงทิศเดียวกัน: UP / DOWN / (ว่าง) — prompt ห้ามแจ้งสวนทิศนี้ */
         const val K_HTF_ALIGN = "wake_htf_align"
+        /** ทิศโครงสร้างของทุก TF ใน digest บรรทัดเดียว เช่น "H4 ขาขึ้น · H1 ขาลง" — ให้ AI ยึดตามนี้ ([WakePrompt.build]) */
+        const val K_TF_TRENDS = "wake_tf_trends"
         const val K_CLOSE = "close"
         const val K_SYMBOL = "symbol"
         const val K_TIMEFRAME = "timeframe"
@@ -321,6 +323,7 @@ class AnticipationEngine(
             })
             put(K_MTF, digest?.text ?: "")
             put(K_HTF_ALIGN, when (ctx.htfAlignment) { 1 -> "UP"; -1 -> "DOWN"; else -> "" })
+            digest?.tfLines?.takeIf { it.isNotEmpty() }?.let { put(K_TF_TRENDS, WakePrompt.trendLine(it)) }
             suppressed?.let { put(K_SUPPRESSED, it) }
             if (scan.errors.isNotEmpty()) put(K_ERRORS, scan.errors.joinToString("; ").take(500))
         }

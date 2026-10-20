@@ -14,6 +14,12 @@ object WakeAiFallback {
     const val NOTICE_TH = "⚠️ ตอนนี้ AI วิเคราะห์การปลุกไม่ได้ (Live worker และโมเดลแชทไม่ตอบ) — ระหว่างนี้แจ้งเป็นรายการเหตุการณ์แบบเงียบ " +
         "ไม่มีเสียง ไม่เกิน 1 ครั้ง/30 นาที/สินทรัพย์"
 
+    /** the same, when the phone had no network: the AI was fine, it could not be reached (logcat 2026-10-14 03:01) */
+    const val NOTICE_OFFLINE_TH = "📵 มือถือต่ออินเทอร์เน็ตไม่ได้ AI จึงวิเคราะห์การปลุกนี้ไม่ได้ — ระหว่างนี้แจ้งเป็นรายการเหตุการณ์แบบเงียบ " +
+        "ไม่มีเสียง ไม่เกิน 1 ครั้ง/30 นาที/สินทรัพย์"
+
+    fun noticeTh(offline: Boolean): String = if (offline) NOTICE_OFFLINE_TH else NOTICE_TH
+
     /**
      * [send]: post the quiet list now; [sayAiDown]: add [NOTICE_TH]; [sinceLastMs]: since the last quiet list of this
      * asset (null = none yet).

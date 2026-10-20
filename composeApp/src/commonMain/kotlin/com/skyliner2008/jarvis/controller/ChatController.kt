@@ -191,7 +191,7 @@ class ChatController(
                     memoryManager.updateKnowledgeGraph("User: $text\nJARVIS: $currentAiMessage")
                     memoryManager.extractAndUpdateCoreMemory(text, currentAiMessage)
                     runCatching {
-                        if (memoryManager.getMessageCount() >= 200) sleepCycleTrigger()
+                        if (memoryManager.getMessageCount() >= JarvisMemoryManager.SLEEP_TRIGGER_MESSAGES) sleepCycleTrigger()
                     }.onFailure { logError("JarvisVM", "Auto sleep-cycle check failed", it) }
                 }
                 _isTyping.value = false

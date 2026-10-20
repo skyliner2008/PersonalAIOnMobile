@@ -293,9 +293,14 @@ internal class TradingAlertEvaluator(
                 logDebug("AutomationService", "🧠 AI summary OK model=$m (${System.currentTimeMillis() - t0}ms, ${text.length} chars)")
                 return text
             }
+            if (com.skyliner2008.jarvis.data.NetworkErrors.isDown()) {
+                logDebug("AutomationService", "🧠 AI summary model $m failed: no network → the rest of the chain would fail the same way")
+                break
+            }
             logDebug("AutomationService", "🧠 AI summary model $m failed → try next in fallback chain")
         }
-        logError("AutomationService", "🧠 AI summary FAILED on all models (${models.size}) → ใช้ template body แทน", null)
+        logError("AutomationService", "🧠 AI summary FAILED on all models (${models.size})" +
+            (if (com.skyliner2008.jarvis.data.NetworkErrors.isDown()) " — no network" else "") + " → ใช้ template body แทน", null)
         return null
     }
 

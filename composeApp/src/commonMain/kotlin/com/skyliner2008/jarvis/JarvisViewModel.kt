@@ -47,6 +47,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
@@ -647,8 +648,10 @@ class JarvisViewModel(
                 onDownloadLocalModel?.invoke(orchestrator.embeddingRegistry.localOnnx, {}, true)
                 if (orchestrator.embeddingRegistry.localOnnx.isAvailable()) {
                     _modelDownloadProgress.value = 2f
-                    logDebug("JarvisVM", "Local ONNX model already on device — marked Ready")
+                    logDebug("JarvisVM", "Local EmbeddingGemma 2 already on device — marked Ready")
                 }
+                // ความจำที่ยังไม่มี vector ของโมเดลปัจจุบัน (เช่น ของ MiniLM เดิม) — ค่อยๆ ทำในเบื้องหลัง
+                orchestrator.reembedMemory()
             } catch (e: Exception) {
                 logError("JarvisVM", "Local model startup check failed", e)
             }
@@ -851,6 +854,14 @@ class JarvisViewModel(
         voice.onStopDemo = { stopEmotionDemo() }
         voice.onPlayMoodsetPage = { showMoodsetPage(it) }
         voice.onPlayAllMoodsets = { playAllMoodsets() }
+
+        // บทพูดของ Live ถูกบันทึกลงแชททุกเทิร์น — ให้ sleep cycle สรุปเป็นความจำระยะยาวด้วย (ไม่ใช่แค่แชทพิมพ์)
+        viewModelScope.launch {
+            orchestrator.liveTurnCompleteFlow.collect { triggerSleepCycleIfDue("live turn") }
+        }
+        viewModelScope.launch {
+            voice.isListening.drop(1).filter { !it }.collect { triggerSleepCycleIfDue("live closed") }
+        }
 
         // Live เป็นเอเจนต์หลัก: งานที่ใช้เวลานานถูกมอบให้ chat session (flash-lite + tool ครบ) ทำเบื้องหลัง
         // ผลลัพธ์เข้าแชทเป็นการ์ดและถูกส่งกลับเข้า Live ให้พูดรายงานผ่านท่อ LongTaskRunner.completions ด้านล่าง
@@ -1243,16 +1254,40 @@ class JarvisViewModel(
         return memoryManager.buildCoreMemoryContext() + mt5.runtimeContextSnippet()
     }
 
+    /** เวลาที่ sleep cycle ล้มเหลวล่าสุด — กันเรียก LLM ซ้ำทุกเทิร์นของ Live ตอน Gemini ติด 503/limit (รอ 10 นาที) */
+    private var sleepCycleFailedAtMs = 0L
+    private val sleepRetryAfterFailureMs = 10 * 60_000L
+
     fun triggerSleepCycle() {
         if (_isSleeping.value) return
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        if (now - sleepCycleFailedAtMs < sleepRetryAfterFailureMs) return
         _isSleeping.value = true
         viewModelScope.launch {
             val success = orchestrator.performSleepCycle()
             if (success) {
                 // โหลดประวัติใหม่เพราะข้อความเก่าถูกลบไปรวมยอดแล้ว
                 chat.loadHistory()
+            } else {
+                sleepCycleFailedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
             }
             _isSleeping.value = false
+        }
+    }
+
+    /**
+     * เรียก sleep cycle เมื่อข้อความถึงเกณฑ์ — ใช้กับ Live (จบแต่ละเทิร์น / ปิดเซสชัน)
+     * เดิมเรียกเฉพาะหลังคำตอบของแชทพิมพ์ (ChatController) — คุยผ่าน Live อย่างเดียวจึงไม่เคยถูกสรุปเป็นความจำระยะยาว
+     * (2026-10-13: ค้าง 365 ข้อความ ส่วนใหญ่เป็นบทพูดของ Live)
+     */
+    private fun triggerSleepCycleIfDue(source: String) {
+        if (_isSleeping.value) return
+        viewModelScope.launch {
+            val count = runCatching { memoryManager.getMessageCount() }.getOrDefault(0L)
+            if (count >= JarvisMemoryManager.SLEEP_TRIGGER_MESSAGES) {
+                logDebug("JarvisVM", "Sleep cycle due ($source): $count messages")
+                triggerSleepCycle()
+            }
         }
     }
 
@@ -1276,6 +1311,7 @@ class JarvisViewModel(
                 val ready = orchestrator.embeddingRegistry.localOnnx.isAvailable()
                 _modelDownloadProgress.value = if (ready) 2f else -1f
                 logDebug("JarvisVM", "Model download finished (ready=$ready)")
+                if (ready) orchestrator.reembedMemory()
             } catch (e: Exception) {
                 logError("JarvisVM", "Download failed", e)
                 _modelDownloadProgress.value = -1f

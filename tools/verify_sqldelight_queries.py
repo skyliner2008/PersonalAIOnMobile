@@ -34,6 +34,8 @@ def main() -> int:
     failed = 0
     stmts = sql_strings(open(queries, encoding="utf-8").read())
     for stmt in stmts:
+        # เทียบกับ parameter ที่ nullable: ${ if (x == null) "IS" else "=" } → ใช้แบบไม่ null
+        stmt = re.sub(r'\$\{\s*if \(\w+ == null\) "[^"]*" else "([^"]*)"\s*\}', r"\1", stmt)
         stmt = re.sub(r"\$\w+", "(?)", stmt)  # IN $indexes → IN (?)
         try:
             conn.execute("EXPLAIN " + stmt, [None] * stmt.count("?"))

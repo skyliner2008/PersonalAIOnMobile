@@ -9,6 +9,7 @@ package com.skyliner2008.jarvis.data.embedding
  *
  * Dimension: ทุก provider ต้องส่งคืน embedding ที่มี dimension 768 หรือ
  * ใกล้เคียง (ผู้เรียกจะใช้ fitDimensions เพื่อ normalize ถ้าจำเป็น)
+ * แต่ขนาดเท่ากันไม่ได้แปลว่าเทียบกันได้ — ดู [vectorSpace]
  *
  * @since 2026-04-29
  */
@@ -24,6 +25,15 @@ interface EmbeddingProvider {
 
     /** Dimension ที่ provider นี้ส่งคืน (native, ก่อน normalize) */
     val nativeDimensions: Int
+
+    /**
+     * ชื่อโมเดลที่สร้าง vector เช่น "embeddinggemma-2", "gemini-embedding-001"
+     * vector เทียบ cosine กันได้เฉพาะเมื่อมาจากโมเดลเดียวกัน — บันทึกคู่กับ vector ทุกครั้ง
+     */
+    val vectorSpace: String
+
+    /** cosine ขั้นต่ำที่นับว่า "เกี่ยวข้อง" — ระดับคะแนนของแต่ละโมเดลไม่เท่ากัน */
+    val relevanceFloor: Float
 
     /**
      * สร้าง embedding vector จากข้อความ

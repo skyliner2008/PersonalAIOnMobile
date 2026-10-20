@@ -140,24 +140,27 @@ object ToolRegistry {
         ))
         put("remember_fact", FunctionDeclaration(
             name = "remember_fact",
-            description = "Saves an important piece of information to long-term memory.",
+            description = "บันทึกข้อมูลสำคัญเกี่ยวกับผู้ใช้ลงความจำระยะยาว (ค้นคืนได้ภายหลังด้วย recall_memory) — " +
+                "ใช้เมื่อผู้ใช้ขอให้จำ (\"จำไว้นะว่า…\") หรือบอกข้อมูลส่วนตัวที่ควรจำ เช่น ความชอบ เป้าหมาย สิ่งที่ถือ/เทรดอยู่",
             parameters = FunctionParameters(
                 type = "OBJECT",
                 properties = mapOf(
-                    "key"   to ParameterProperty("STRING", "The topic of the fact to remember."),
-                    "value" to ParameterProperty("STRING", "The content of the fact to save."),
-                    "importance" to ParameterProperty("STRING", "Importance level: low, medium, high")
+                    "key"   to ParameterProperty("STRING", "หัวข้อสั้นๆ ภาษาอังกฤษแบบ snake_case เช่น favorite_drink, trading_style"),
+                    "value" to ParameterProperty("STRING", "ข้อเท็จจริงเป็นประโยคภาษาไทยที่อ่านเข้าใจได้เอง เช่น \"ผู้ใช้ชอบกาแฟดำไม่ใส่น้ำตาล\""),
+                    "importance" to ParameterProperty("STRING", "ความสำคัญ: low, medium, high")
                 ),
                 required = listOf("key", "value")
             )
         ))
         put("recall_memory", FunctionDeclaration(
             name = "recall_memory",
-            description = "Retrieves information from long-term memory.",
+            description = "ค้นความจำระยะยาวด้วยความหมาย (semantic search บน EmbeddingGemma 2): ข้อเท็จจริงเกี่ยวกับผู้ใช้ " +
+                "สรุปบทสนทนาย้อนหลัง และสิ่งที่ผู้ใช้เคยขอให้จำ — ใช้ก่อนตอบเมื่อผู้ใช้ถามเรื่องในอดีตหรือเรื่องส่วนตัวของตัวเอง " +
+                "เช่น \"ฉันชอบเทรดอะไร\", \"เมื่อวานคุยเรื่องอะไรกัน\", \"จำได้ไหมว่า…\" · ห้ามใช้กับข้อมูลที่เปลี่ยนตลอด (ราคา ข่าว อากาศ เวลา)",
             parameters = FunctionParameters(
                 type = "OBJECT",
                 properties = mapOf(
-                    "query" to ParameterProperty("STRING", "The topic to search for in memory.")
+                    "query" to ParameterProperty("STRING", "สิ่งที่ต้องการค้น เป็นภาษาไทยสั้นๆ ตรงประเด็น เช่น \"สินทรัพย์ที่ผู้ใช้ชอบเทรด\"")
                 ),
                 required = listOf("query")
             )

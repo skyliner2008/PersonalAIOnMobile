@@ -117,14 +117,17 @@ object LiveWorker {
         val pool = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (pool.isEmpty() || prompt.isBlank()) return null
         val t0 = System.currentTimeMillis()
+        // null from runJob = it gave up and logged why; only a run cut off by the timeout is "no answer in Xms"
+        // (it used to say "no answer in 30000ms" 48 ms in, when every model had failed to connect)
+        var ranOut = true
         return withTimeoutOrNull(timeoutMs) {
             gate.withLock {
                 val waited = System.currentTimeMillis() - t0
                 if (waited > 500) logDebug("LiveWorker", "⏳ $kind waited ${waited}ms for the worker")
-                runJob(client, pool, prompt, system, kind, t0, accept)
+                runJob(client, pool, prompt, system, kind, t0, accept).also { ranOut = false }
             }
         } ?: run {
-            logDebug("LiveWorker", "⌛ $kind no answer in ${timeoutMs}ms — chat models take it")
+            if (ranOut) logDebug("LiveWorker", "⌛ $kind no answer in ${timeoutMs}ms — chat models take it")
             null
         }
     }
@@ -146,9 +149,10 @@ object LiveWorker {
         for (model in models) {
             for ((i, key) in keys.withIndex()) {
                 val outcome = runCatching { session(client, key, model, kind, system, prompt, accept) }
-                    .getOrElse { Outcome.Failed(Stage.CONNECT, it::class.simpleName + ": " + LiveProtocol.redactSecrets(it.message)) }
+                    .getOrElse { Outcome.Failed(Stage.CONNECT, LiveProtocol.redactSecrets(describe(it))) }
                 when (outcome) {
                     is Outcome.Done -> {
+                        NetworkErrors.markReached()
                         synchronized(restLock) { missedJobs.remove(model) }
                         val ms = System.currentTimeMillis() - t0
                         logDebug(
@@ -164,18 +168,25 @@ object LiveWorker {
                         when (next) {
                             Next.KEY -> continue
                             Next.MODEL -> { rest(model, restFor(model, outcome)); break }
+                            // the phone has no network: every model fails the same way, and none of them is to blame
+                            Next.OFFLINE -> {
+                                NetworkErrors.markUnreachable()
+                                logDebug("LiveWorker", "📵 $kind no network — no model rested, chat models take it")
+                                return null
+                            }
                         }
                     }
                 }
             }
         }
+        logDebug("LiveWorker", "⏭ $kind no worker model answered (${models.size} tried) — chat models take it")
         return null
     }
 
     // ─── one session ─────────────────────────────────────────────────────────
 
     internal enum class Stage { CONNECT, SETUP, ANSWER }
-    internal enum class Next { KEY, MODEL }
+    internal enum class Next { KEY, MODEL, OFFLINE }
 
     internal sealed interface Outcome {
         /** [note]: how the answer came when it was not the first turn (a later turn, a resend) — for the log */
@@ -183,8 +194,16 @@ object LiveWorker {
         data class Failed(val stage: Stage, val reason: String) : Outcome
     }
 
-    /** quota / rate → the next key (another project); anything else → the next model */
+    /** "Class: message", with the root cause when it is another — a wrapped UnknownHostException still reads as no network */
+    private fun describe(e: Throwable): String {
+        val top = "${e::class.simpleName}: ${e.message}"
+        val root = generateSequence(e) { it.cause }.take(8).last()
+        return if (root === e) top else "$top ← ${root::class.simpleName}: ${root.message}"
+    }
+
+    /** no network → stop; quota / rate → the next key (another project); anything else → the next model */
     internal fun nextStep(f: Outcome.Failed): Next {
+        if (f.stage == Stage.CONNECT && NetworkErrors.isUnreachable(f.reason)) return Next.OFFLINE
         val r = f.reason.lowercase()
         return if ("quota" in r || "resource_exhausted" in r || "exceeded" in r || "rate limit" in r || "429" in r) Next.KEY else Next.MODEL
     }

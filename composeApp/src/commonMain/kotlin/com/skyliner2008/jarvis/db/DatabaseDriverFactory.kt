@@ -44,7 +44,8 @@ private fun ensureNewTablesExist(driver: SqlDriver) {
             source_role TEXT NOT NULL,
             importance REAL NOT NULL DEFAULT 0.5,
             timestamp INTEGER NOT NULL,
-            access_count INTEGER NOT NULL DEFAULT 0
+            access_count INTEGER NOT NULL DEFAULT 0,
+            embedding_model TEXT
         )""",
         // Layer 4: GraphRAG Nodes
         """CREATE TABLE IF NOT EXISTS KnowledgeNode (
