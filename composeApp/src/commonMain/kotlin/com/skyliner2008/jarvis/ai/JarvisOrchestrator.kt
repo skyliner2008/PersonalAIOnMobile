@@ -291,6 +291,8 @@ class JarvisOrchestrator(
                     allIds.sortedBy { id -> preferred.indexOfFirst { id.contains(it, ignoreCase = true) }.let { if (it < 0) Int.MAX_VALUE else it } }
                         .take(3)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 com.skyliner2008.jarvis.logError("Orchestrator", "Fallback: listModels $pid failed: ${e.message}")
                 emptyList()
@@ -310,6 +312,8 @@ class JarvisOrchestrator(
                             if (chunk.contains("⚠️")) failed = true
                             buf.append(chunk)
                         }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     failed = true
                     com.skyliner2008.jarvis.logError("Orchestrator", "Fallback: $pid/$modelId threw: ${e.message}")
@@ -527,6 +531,8 @@ class JarvisOrchestrator(
                 }
 
                 com.skyliner2008.jarvis.logDebug("Orchestrator", "Round $round finished. Total chars: ${fullResponse.length}, Tools: ${toolCallsDetected?.size ?: 0}")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 com.skyliner2008.jarvis.logError("Orchestrator", "Streaming error in round $round: ${e.message}", e)
                 // timeout/network error รอบแรก → degraded retry ครั้งเดียวก่อนยอมแพ้
@@ -584,6 +590,8 @@ class JarvisOrchestrator(
                         com.skyliner2008.jarvis.tools.ToolCall(toolCall.name, argsMap),
                         coreContext
                     )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     com.skyliner2008.jarvis.tools.ToolResult(toolCall.name, "Error: ${e.message}", true)
                 }
@@ -794,7 +802,7 @@ class JarvisOrchestrator(
             limit = 5
         )
         // GraphRAG retrieval — ดึงความสัมพันธ์จาก knowledge graph ประกอบ (Layer 4)
-        val graphContext = try { memoryManager.getGraphContext(query) } catch (_: Exception) { "" }
+        val graphContext = try { memoryManager.getGraphContext(query) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
 
         if (facts.isEmpty() && graphContext.isBlank()) {
             return "ขออภัย ฉันยังไม่มีข้อมูลเกี่ยวกับเรื่องนี้ในความทรงจำ"

@@ -1,6 +1,6 @@
 package com.skyliner2008.jarvis.pet
 
-import kotlin.jvm.Volatile
+import kotlin.concurrent.Volatile
 
 /**
  * โหมดที่ Live session กำลังทำงานอยู่ — แหล่งความจริงเดียวสำหรับทั้งแอป

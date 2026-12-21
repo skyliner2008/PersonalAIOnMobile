@@ -1,6 +1,7 @@
 package com.skyliner2008.jarvis.tools.trading
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -154,84 +155,72 @@ actual suspend fun fetchTvHistoryBars(
     resolution: String,
     bars: Int,
     timeoutSec: Int
-): List<Candle> = suspendCancellableCoroutine { cont ->
-    val seriesName = "s1"
-    val chartSession = "cs_${System.currentTimeMillis().toString(16).takeLast(8)}"
-    val fromParam = tvFrom(symbol)
-    val url = "wss://data.tradingview.com/socket.io/websocket?from=$fromParam"
+): List<Candle> = withTimeoutOrNull(timeoutSec.coerceAtLeast(1) * 1000L) {
+    suspendCancellableCoroutine { cont ->
+        val seriesName = "s1"
+        val chartSession = "cs_${System.currentTimeMillis().toString(16).takeLast(8)}"
+        val fromParam = tvFrom(symbol)
+        val url = "wss://data.tradingview.com/socket.io/websocket?from=$fromParam"
 
-    val request = Request.Builder()
-        .url(url)
-        .header("Origin", "https://www.tradingview.com")
-        .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Origin", "https://www.tradingview.com")
+            .build()
 
-    var wsRef: WebSocket? = null
-    val timeoutThread = Thread {
-        try {
-            Thread.sleep(timeoutSec * 1000L)
-            if (cont.isActive) {
-                wsRef?.close(1000, "timeout")
-                cont.resume(emptyList())
+        val listener = object : WebSocketListener() {
+            private var buffer = ""
+
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                // สร้างเฟรมด้วย JSON encoder (TvProtocol) — เดิมต่อ string เองแล้ว resolve_symbol ผิดรูป
+                // TradingView ตอบ protocol_error ทุกครั้ง และ bridge รอจน timeout ก่อนไปเส้นสำรอง
+                TvProtocol.historyRequest(chartSession, symbol, resolution, bars).forEach { webSocket.send(it) }
             }
-        } catch (_: Exception) {}
-    }
 
-    val listener = object : WebSocketListener() {
-        private var buffer = ""
-
-        override fun onOpen(webSocket: WebSocket, response: Response) {
-            wsRef = webSocket
-            timeoutThread.start()
-            // สร้างเฟรมด้วย JSON encoder (TvProtocol) — เดิมต่อ string เองแล้ว resolve_symbol ผิดรูป
-            // TradingView ตอบ protocol_error ทุกครั้ง และ bridge รอจน timeout ก่อนไปเส้นสำรอง
-            TvProtocol.historyRequest(chartSession, symbol, resolution, bars).forEach { webSocket.send(it) }
-        }
-
-        private fun handleText(webSocket: WebSocket, text: String) {
-            buffer += text
-            val (packets, rem) = parseFrames(buffer)
-            buffer = rem
-            for (packet in packets) {
-                if (packet.startsWith("~h~")) {
-                    webSocket.send(tvWrap(packet))
-                    continue
-                }
-                // TradingView แจ้ง error → เลิกรอทันที (ไม่ต้องรอ timeout) ให้ผู้เรียกไปเส้นสำรองได้เลย
-                TvProtocol.errorOf(packet)?.let { err ->
-                    com.skyliner2008.jarvis.logDebug("TvHistoryBridge", "$symbol/$resolution → $err: ${packet.take(200)}")
-                    if (cont.isActive) {
-                        webSocket.close(1000, err)
-                        cont.resume(emptyList())
+            private fun handleText(webSocket: WebSocket, text: String) {
+                buffer += text
+                val (packets, rem) = parseFrames(buffer)
+                buffer = rem
+                for (packet in packets) {
+                    if (packet.startsWith("~h~")) {
+                        webSocket.send(tvWrap(packet))
+                        continue
                     }
-                    return
+                    // TradingView แจ้ง error → เลิกรอทันที (ไม่ต้องรอ timeout) ให้ผู้เรียกไปเส้นสำรองได้เลย
+                    TvProtocol.errorOf(packet)?.let { err ->
+                        com.skyliner2008.jarvis.logDebug("TvHistoryBridge", "$symbol/$resolution → $err: ${packet.take(200)}")
+                        if (cont.isActive) {
+                            webSocket.close(1000, err)
+                            cont.resume(emptyList())
+                        }
+                        return
+                    }
+                    val barsOut = extractBarsFromTimescale(packet, seriesName)
+                    if (barsOut.isNotEmpty() && cont.isActive) {
+                        webSocket.close(1000, "done")
+                        cont.resume(barsOut.sortedBy { it.timestamp })
+                        return
+                    }
                 }
-                val barsOut = extractBarsFromTimescale(packet, seriesName)
-                if (barsOut.isNotEmpty() && cont.isActive) {
-                    webSocket.close(1000, "done")
-                    cont.resume(barsOut.sortedBy { it.timestamp })
-                    return
-                }
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                handleText(webSocket, text)
+            }
+
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                handleText(webSocket, bytes.utf8())
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (cont.isActive) cont.resume(emptyList())
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (cont.isActive) cont.resume(emptyList())
             }
         }
 
-        override fun onMessage(webSocket: WebSocket, text: String) {
-            handleText(webSocket, text)
-        }
-
-        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-            handleText(webSocket, bytes.utf8())
-        }
-
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            if (cont.isActive) cont.resume(emptyList())
-        }
-
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            if (cont.isActive) cont.resume(emptyList())
-        }
+        val ws = tvWsClient.newWebSocket(request, listener)
+        cont.invokeOnCancellation { ws.close(1000, "cancelled") }
     }
-
-    val ws = tvWsClient.newWebSocket(request, listener)
-    wsRef = ws
-    cont.invokeOnCancellation { ws.close(1000, "cancelled") }
-}
+} ?: emptyList()

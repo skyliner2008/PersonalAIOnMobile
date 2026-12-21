@@ -5,6 +5,6 @@ package com.skyliner2008.jarvis
  * simulation in androidUnitTest: there android.util.Log is a stub, so logcat sees nothing). Null in the app.
  */
 object LogTap {
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var sink: ((tag: String, message: String) -> Unit)? = null
 }

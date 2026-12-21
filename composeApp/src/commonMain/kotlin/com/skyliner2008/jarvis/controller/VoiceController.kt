@@ -89,7 +89,7 @@ class VoiceController(
     private var lastAlwaysLiveTriggerTime = 0L
 
     /** Android TTS กำลังอ่านเทิร์นที่โมเดลตอบเป็นข้อความล้วน */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var ttsFallbackSpeaking = false
 
     init {

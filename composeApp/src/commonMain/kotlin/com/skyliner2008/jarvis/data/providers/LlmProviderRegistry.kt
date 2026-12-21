@@ -87,13 +87,6 @@ class LlmProviderRegistry(private val client: HttpClient) {
         register(AdkServerLlmProvider(client, serverBaseUrl, clientToken))
     }
 
-    /** ลงทะเบียน Firebase Vertex AI (เฉพาะ Android) */
-    fun registerFirebaseVertexAI() {
-        // ใน KMP เราจะใช้วิธีเรียกผ่าน LlmProviderRegistry (actual) หรือ Factory
-        // สำหรับตอนนี้ผมเตรียมโครงสร้างไว้ใน androidMain แล้ว
-        // register(FirebaseVertexAILlmProvider())
-    }
-
     /** ดึง provider ตาม ID */
     fun getProvider(id: String): LlmProvider? = providers[id]
 

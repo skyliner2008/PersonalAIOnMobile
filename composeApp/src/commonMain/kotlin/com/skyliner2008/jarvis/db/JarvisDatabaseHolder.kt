@@ -1,8 +1,12 @@
 package com.skyliner2008.jarvis.db
 
+import com.skyliner2008.jarvis.PlatformLock
 import com.skyliner2008.jarvis.automation.AutomationManager
+import kotlin.concurrent.Volatile
 
 object JarvisDatabaseHolder {
+    private val lock = PlatformLock()
+
     @Volatile
     private var _database: JarvisDatabase? = null
 
@@ -20,7 +24,7 @@ object JarvisDatabaseHolder {
      *  Must call [install] first. */
     fun getAutomationManager(): AutomationManager {
         val db = _database ?: throw IllegalStateException("Database not installed")
-        return _automationManager ?: synchronized(this) {
+        return _automationManager ?: lock.withLock {
             _automationManager ?: AutomationManager(db).also { _automationManager = it }
         }
     }

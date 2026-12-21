@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.tools.trading
 
+import com.skyliner2008.jarvis.currentTimeMillis
+
 import io.ktor.client.HttpClient
 import kotlinx.datetime.*
 import kotlinx.coroutines.Dispatchers
@@ -142,14 +144,14 @@ internal class BacktestToolHandler(
         symbol: String, interval: String, strategy: String, costsOn: Boolean,
         mixKinds: List<String> = emptyList(), mixMinVotes: Int = 0
     ): Triple<String, com.skyliner2008.jarvis.automation.backtest.BacktestResult?, String?> {
-        val t0 = System.currentTimeMillis()
+        val t0 = currentTimeMillis()
         val smc = SmcApiService(client)
         val fetched = runCatching { smc.fetchBacktestCandles(symbol, interval) }
             .getOrElse { return Triple("❌ ดึงแท่งเทียนย้อนหลังไม่ได้: ${it.message}", null, "ดึงข้อมูลไม่ได้") }
         if (fetched.candles.size < 300) {
             return Triple("❌ แท่งเทียนย้อนหลังไม่พอสำหรับ backtest (${fetched.candles.size} < 300 แท่ง)", null, "แท่งไม่พอ")
         }
-        logDebug("Backtest", "▶ $symbol/$interval fetch OK ${fetched.candles.size} แท่ง (${System.currentTimeMillis() - t0}ms) — เริ่มคำนวณสัญญาณ")
+        logDebug("Backtest", "▶ $symbol/$interval fetch OK ${fetched.candles.size} แท่ง (${currentTimeMillis() - t0}ms) — เริ่มคำนวณสัญญาณ")
 
         val kindFilter = when (strategy) {
             "tsmom" -> setOf("MOM"); "trend" -> setOf("TR"); "reversal" -> setOf("REV")
@@ -215,7 +217,7 @@ internal class BacktestToolHandler(
             )
         }.getOrElse { return Triple("❌ Backtest error: ${it.message}", null, it.message) }
 
-        logDebug("Backtest", "✅ $symbol/$interval เสร็จ — ${result.totalTrades} ไม้ ใช้เวลารวม ${System.currentTimeMillis() - t0}ms")
+        logDebug("Backtest", "✅ $symbol/$interval เสร็จ — ${result.totalTrades} ไม้ ใช้เวลารวม ${currentTimeMillis() - t0}ms")
         // บันทึกผลลัพธ์ละเอียดลง logcat ให้ตรวจสอบความถูกต้องของตัวเลขได้ (ไม่ต้องเปิดแชท)
         logDebug("Backtest", buildString {
             appendLine("═══ ผล Backtest $symbol/$interval (strategy=$strategy) ═══")

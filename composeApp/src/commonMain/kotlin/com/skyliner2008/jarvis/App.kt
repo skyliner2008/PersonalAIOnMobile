@@ -125,8 +125,6 @@ fun App(
     val isAiVisionRequested by viewModel.isAiVisionRequested.collectAsStateWithLifecycle()
     val voiceError by viewModel.voiceError.collectAsStateWithLifecycle()
     val activeToolName by viewModel.activeToolName.collectAsStateWithLifecycle()
-    val audioLevel by viewModel.audioLevel.collectAsStateWithLifecycle()
-    val isAiSpeaking by viewModel.isAiSpeaking.collectAsStateWithLifecycle()
     val isWidgetEnabled by viewModel.floatingWidgetEnabled.collectAsStateWithLifecycle()
     val testEmotionOverride by viewModel.testEmotionOverride.collectAsStateWithLifecycle()
     val testStatusOverride by viewModel.testStatusOverride.collectAsStateWithLifecycle()
@@ -738,95 +736,142 @@ fun App(
     }
 
     if (showAlwaysLive) {
-        // the user talking to the AI: VoiceController's UserVoiceDetector — held 700 ms over pauses, then it ends.
-        // The hold kept here before was a delay inside an effect keyed on the mic level: every new level restarted it,
-        // so it never ran out while the mic was on and Avatar mode's "กำลังฟัง" stayed on in silence (logcat
-        // 2026-10-02 23:31–23:34); the robot's own sounds counted as the user too.
-        val userVoice by viewModel.userVoice.collectAsStateWithLifecycle()
-        val userSpeakingHold = userVoice && !isAiSpeaking
-
-        val (avatarEmotion, statusText) = remember(
-            testEmotionOverride, testStatusOverride,
-            isTyping, isListening, isAiSpeaking, userSpeakingHold,
-            activeToolName, voiceError, messages.size
-        ) {
-            when {
-                testEmotionOverride != null -> {
-                    testEmotionOverride!! to (testStatusOverride ?: "🧪 โหมดทดสอบ [${testEmotionOverride!!.name}]")
-                }
-                voiceError != null -> AvatarEmotion.ANGRY to "เกิดข้อผิดพลาด: $voiceError"
-                activeToolName != null -> AvatarEmotion.THINKING to "JARVIS กำลังประมวลผล ($activeToolName)..."
-                isAiSpeaking -> {
-                    val lastMsg = messages.lastOrNull { it.role == "model" }?.content?.lowercase() ?: ""
-                    val emo = when {
-                        lastMsg.containsAny("รัก", "ขอบคุณ", "น่ารัก", "love", "appreciate", "ยินดีรับใช้") -> AvatarEmotion.LOVE
-                        lastMsg.containsAny("สำเร็จ", "ดีมาก", "เยี่ยม", "success", "great", "congratulations", "กำไร") -> AvatarEmotion.HAPPY
-                        lastMsg.containsAny("สุดยอด", "ว้าว", "awesome", "amazing", "eureka") -> AvatarEmotion.EXCITED
-                        lastMsg.containsAny("ขอโทษ", "เสียใจ", "sorry", "failed", "ไม่สำเร็จ", "ผิดพลาด") -> AvatarEmotion.SAD
-                        else -> AvatarEmotion.SPEAKING
-                    }
-                    emo to "JARVIS กำลังสนทนา..."
-                }
-                isTyping -> AvatarEmotion.THINKING to "JARVIS กำลังคิด..."
-                userSpeakingHold -> AvatarEmotion.LISTENING to "กำลังฟังเสียงคุณ..."
-                isListening -> AvatarEmotion.IDLE to "พร้อมรับฟัง (พูดคุยได้เลย)"
-                else -> AvatarEmotion.IDLE to "พร้อมรับคำสั่ง"
-            }
-        }
-
-        LaunchedEffect(avatarEmotion, statusText) {
-            logDebug(
-                "JarvisAvatar",
-                "🎭 [${avatarEmotion.name}] \"$statusText\" | AI speaking: $isAiSpeaking | User speaking: $userSpeakingHold | Mic: ${(audioLevel * 100).toInt()}%"
-            )
-        }
-
-        val avatarState = remember(avatarEmotion, audioLevel, isAiSpeaking, isTyping, userSpeakingHold, statusText, testFaceStateOverride) {
-            AvatarState(
-                emotion = avatarEmotion,
-                audioLevel = if (isAiSpeaking || userSpeakingHold) audioLevel else 0f,
-                isSpeaking = isAiSpeaking || isTyping,
-                isUserSpeaking = userSpeakingHold && !isAiSpeaking,
-                statusText = statusText,
-                faceState = testFaceStateOverride ?: RobotFaceState()
-            )
-        }
-        AlwaysLiveScreen(
-            avatarState = avatarState,
-            connectionState = liveConnectionState,
+        AlwaysLiveOverlayHost(
+            viewModel = viewModel,
+            messages = messages,
+            isTyping = isTyping,
+            isListening = isListening,
             isMuted = isMuted,
             isCameraActive = isCameraActive,
-            onToggleMute = { viewModel.toggleMute() },
-            onToggleCamera = { viewModel.toggleCamera() },
-            onMinimize = {
-                showAlwaysLive = false
-                onStartWidget()
-            },
-            onEndLive = {
-                showAlwaysLive = false
-                viewModel.stopVoiceInput()
-                onStopAlwaysLive()
-                onSetAlwaysLiveProfile?.invoke(com.skyliner2008.jarvis.pet.AlwaysLiveProfile.CONTROL)
-                viewModel.setAlwaysLiveProfile(com.skyliner2008.jarvis.pet.AlwaysLiveProfile.CONTROL)
-            },
-            currentProfile = alwaysLiveProfile,
-            onSelectProfile = { profile ->
-                viewModel.setAlwaysLiveProfile(profile, startLiveIfIdle = true)
-                onSetAlwaysLiveProfile?.invoke(profile)
-            },
-            onLiveVideoFrame = { jpeg -> viewModel.sendLiveCameraFrame(jpeg) },
+            liveConnectionState = liveConnectionState,
+            activeToolName = activeToolName,
+            voiceError = voiceError,
+            testEmotionOverride = testEmotionOverride,
+            testStatusOverride = testStatusOverride,
+            testFaceStateOverride = testFaceStateOverride,
+            alwaysLiveProfile = alwaysLiveProfile,
             isDemoRunning = isDemoRunning,
-            onToggleDemo = {
-                if (isDemoRunning) {
-                    viewModel.stopEmotionDemo()
-                } else {
-                    viewModel.playSceneShowcase()
-                }
-            },
-            onSetImmersiveMode = onSetImmersiveMode
+            onStartWidget = onStartWidget,
+            onStopAlwaysLive = onStopAlwaysLive,
+            onSetAlwaysLiveProfile = onSetAlwaysLiveProfile,
+            onSetImmersiveMode = onSetImmersiveMode,
+            onHideAlwaysLive = { showAlwaysLive = false }
         )
     }
 }
+}
+
+/**
+ * Isolates high-frequency voice/avatar StateFlows (`audioLevel` ~30 Hz, `isAiSpeaking`, `userVoice`)
+ * inside its own composition scope so they never invalidate the root [App] composable.
+ */
+@Composable
+private fun AlwaysLiveOverlayHost(
+    viewModel: JarvisViewModel,
+    messages: List<Message>,
+    isTyping: Boolean,
+    isListening: Boolean,
+    isMuted: Boolean,
+    isCameraActive: Boolean,
+    liveConnectionState: com.skyliner2008.jarvis.data.ConnectionState,
+    activeToolName: String?,
+    voiceError: String?,
+    testEmotionOverride: AvatarEmotion?,
+    testStatusOverride: String?,
+    testFaceStateOverride: RobotFaceState?,
+    alwaysLiveProfile: com.skyliner2008.jarvis.pet.AlwaysLiveProfile,
+    isDemoRunning: Boolean,
+    onStartWidget: () -> Unit,
+    onStopAlwaysLive: () -> Unit,
+    onSetAlwaysLiveProfile: ((com.skyliner2008.jarvis.pet.AlwaysLiveProfile) -> Unit)?,
+    onSetImmersiveMode: ((Boolean) -> Unit)?,
+    onHideAlwaysLive: () -> Unit
+) {
+    val audioLevel by viewModel.audioLevel.collectAsStateWithLifecycle()
+    val isAiSpeaking by viewModel.isAiSpeaking.collectAsStateWithLifecycle()
+    val userVoice by viewModel.userVoice.collectAsStateWithLifecycle()
+    val userSpeakingHold = userVoice && !isAiSpeaking
+
+    val (avatarEmotion, statusText) = remember(
+        testEmotionOverride, testStatusOverride,
+        isTyping, isListening, isAiSpeaking, userSpeakingHold,
+        activeToolName, voiceError, messages.size
+    ) {
+        when {
+            testEmotionOverride != null -> {
+                testEmotionOverride to (testStatusOverride ?: "🧪 โหมดทดสอบ [${testEmotionOverride.name}]")
+            }
+            voiceError != null -> AvatarEmotion.ANGRY to "เกิดข้อผิดพลาด: $voiceError"
+            activeToolName != null -> AvatarEmotion.THINKING to "JARVIS กำลังประมวลผล ($activeToolName)..."
+            isAiSpeaking -> {
+                val lastMsg = messages.lastOrNull { it.role == "model" }?.content?.lowercase() ?: ""
+                val emo = when {
+                    lastMsg.containsAny("รัก", "ขอบคุณ", "น่ารัก", "love", "appreciate", "ยินดีรับใช้") -> AvatarEmotion.LOVE
+                    lastMsg.containsAny("สำเร็จ", "ดีมาก", "เยี่ยม", "success", "great", "congratulations", "กำไร") -> AvatarEmotion.HAPPY
+                    lastMsg.containsAny("สุดยอด", "ว้าว", "awesome", "amazing", "eureka") -> AvatarEmotion.EXCITED
+                    lastMsg.containsAny("ขอโทษ", "เสียใจ", "sorry", "failed", "ไม่สำเร็จ", "ผิดพลาด") -> AvatarEmotion.SAD
+                    else -> AvatarEmotion.SPEAKING
+                }
+                emo to "JARVIS กำลังสนทนา..."
+            }
+            isTyping -> AvatarEmotion.THINKING to "JARVIS กำลังคิด..."
+            userSpeakingHold -> AvatarEmotion.LISTENING to "กำลังฟังเสียงคุณ..."
+            isListening -> AvatarEmotion.IDLE to "พร้อมรับฟัง (พูดคุยได้เลย)"
+            else -> AvatarEmotion.IDLE to "พร้อมรับคำสั่ง"
+        }
+    }
+
+    LaunchedEffect(avatarEmotion, statusText) {
+        logDebug(
+            "JarvisAvatar",
+            "🎭 [${avatarEmotion.name}] \"$statusText\" | AI speaking: $isAiSpeaking | User speaking: $userSpeakingHold | Mic: ${(audioLevel * 100).toInt()}%"
+        )
+    }
+
+    val avatarState = remember(avatarEmotion, audioLevel, isAiSpeaking, isTyping, userSpeakingHold, statusText, testFaceStateOverride) {
+        AvatarState(
+            emotion = avatarEmotion,
+            audioLevel = if (isAiSpeaking || userSpeakingHold) audioLevel else 0f,
+            isSpeaking = isAiSpeaking || isTyping,
+            isUserSpeaking = userSpeakingHold && !isAiSpeaking,
+            statusText = statusText,
+            faceState = testFaceStateOverride ?: RobotFaceState()
+        )
+    }
+    AlwaysLiveScreen(
+        avatarState = avatarState,
+        connectionState = liveConnectionState,
+        isMuted = isMuted,
+        isCameraActive = isCameraActive,
+        onToggleMute = { viewModel.toggleMute() },
+        onToggleCamera = { viewModel.toggleCamera() },
+        onMinimize = {
+            onHideAlwaysLive()
+            onStartWidget()
+        },
+        onEndLive = {
+            onHideAlwaysLive()
+            viewModel.stopVoiceInput()
+            onStopAlwaysLive()
+            onSetAlwaysLiveProfile?.invoke(com.skyliner2008.jarvis.pet.AlwaysLiveProfile.CONTROL)
+            viewModel.setAlwaysLiveProfile(com.skyliner2008.jarvis.pet.AlwaysLiveProfile.CONTROL)
+        },
+        currentProfile = alwaysLiveProfile,
+        onSelectProfile = { profile ->
+            viewModel.setAlwaysLiveProfile(profile, startLiveIfIdle = true)
+            onSetAlwaysLiveProfile?.invoke(profile)
+        },
+        onLiveVideoFrame = { jpeg -> viewModel.sendLiveCameraFrame(jpeg) },
+        isDemoRunning = isDemoRunning,
+        onToggleDemo = {
+            if (isDemoRunning) {
+                viewModel.stopEmotionDemo()
+            } else {
+                viewModel.playSceneShowcase()
+            }
+        },
+        onSetImmersiveMode = onSetImmersiveMode
+    )
 }
 
 private fun String.containsAny(vararg keywords: String): Boolean {

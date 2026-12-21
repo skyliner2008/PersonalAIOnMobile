@@ -33,14 +33,14 @@ object DemoBrokerRepository {
         return db.jarvisDatabaseQueries.selectDemoBalance(accountId).executeAsOneOrNull()
     }
 
-    suspend fun deletePosition(positionId: String) { JarvisDatabaseHolder.database?.jarvisDatabaseQueries?.deleteDemoPosition(positionId) }
+    fun deletePosition(positionId: String) { JarvisDatabaseHolder.database?.jarvisDatabaseQueries?.deleteDemoPosition(positionId) }
 
-    suspend fun updateBalance(accountId: String, balance: Double) {
+    fun updateBalance(accountId: String, balance: Double) {
         val db = JarvisDatabaseHolder.database ?: return
         db.jarvisDatabaseQueries.updateDemoBalance(balance, Clock.System.now().toEpochMilliseconds(), accountId)
     }
 
-    suspend fun recordDeal(accountId: String, positionId: String, position: DemoTradingEngine.Position, result: DemoTradingEngine.CloseResult) {
+    fun recordDeal(accountId: String, positionId: String, position: DemoTradingEngine.Position, result: DemoTradingEngine.CloseResult) {
         val db = JarvisDatabaseHolder.database ?: return
         db.jarvisDatabaseQueries.insertDemoDeal(
             account_id = accountId, position_id = positionId, symbol = position.symbol,

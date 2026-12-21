@@ -62,7 +62,7 @@ object AutoTradingEngine {
         val autoBlacklistAfterLosses: Int = 4,
 
         // AI Agent Fields
-        val aiModel: String = "gemini-1.5-flash-lite",
+        val aiModel: String = com.skyliner2008.jarvis.data.ModelConfig.DEFAULT_MAIN_MODEL,
         val apiKey: String = "",
         val agentPrompt: String = "",
         val preferFreeOnly: Boolean = false,

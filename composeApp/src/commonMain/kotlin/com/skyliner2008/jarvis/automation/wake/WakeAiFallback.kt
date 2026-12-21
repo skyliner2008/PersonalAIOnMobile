@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.automation.wake
 
+import com.skyliner2008.jarvis.PlatformLock
+
 /**
  * What a wake does when the AI cannot analyse it: no Live worker and no chat model answered.
  *
@@ -28,12 +30,12 @@ object WakeAiFallback {
 
     private val lastSent = mutableMapOf<String, Long>()
     private var noticeShown = false
-    private val lock = Any()
+    private val lock = PlatformLock()
 
     /** The AI did not answer a wake of [asset] (the symbol without its timeframe). */
-    fun onAiFailed(asset: String, nowMs: Long): Decision = synchronized(lock) {
+    fun onAiFailed(asset: String, nowMs: Long): Decision = lock.withLock {
         val last = lastSent[asset]
-        if (last != null && nowMs - last < GAP_MS) return Decision(send = false, sayAiDown = false, sinceLastMs = nowMs - last)
+        if (last != null && nowMs - last < GAP_MS) return@withLock Decision(send = false, sayAiDown = false, sinceLastMs = nowMs - last)
         lastSent[asset] = nowMs
         val say = !noticeShown
         noticeShown = true
@@ -41,9 +43,9 @@ object WakeAiFallback {
     }
 
     /** The AI answered a wake: the next failure says it is down again. */
-    fun onAiAnswered() = synchronized(lock) { noticeShown = false }
+    fun onAiAnswered() = lock.withLock { noticeShown = false }
 
-    internal fun resetForTesting() = synchronized(lock) {
+    internal fun resetForTesting() = lock.withLock {
         lastSent.clear()
         noticeShown = false
     }

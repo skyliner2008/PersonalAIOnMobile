@@ -279,13 +279,14 @@ class LiveSessionReviewFixesTest {
         val config = com.skyliner2008.jarvis.data.ModelConfig
         config.resetForTesting()
         val chain = config.getLiveFallbackChain()
-        assertEquals("gemini-3.8-live", chain.first())
+        assertEquals("gemini-4-live", chain.first())
+        assertTrue(chain.contains("gemini-3.8-live"))
         assertTrue(chain.contains("gemini-3.1-flash-live-preview"))
         assertTrue(chain.contains("gemini-3.8-live-extended-thinking"))
         assertTrue(chain.none { it.contains("transcribe") || it.contains("translate") })
         assertFalse(config.isConversationalLiveModel(config.TRANSCRIBE_LIVE_MODEL))
         assertFalse(config.isConversationalLiveModel(config.TRANSLATE_LIVE_MODEL))
-        assertTrue(config.isConversationalLiveModel("gemini-3.8-live"))
+        assertTrue(config.isConversationalLiveModel("gemini-4-live"))
     }
 
     /**
@@ -427,7 +428,7 @@ class LiveSessionReviewFixesTest {
             languageCodes = emptyList(),
             customVocabulary = listOf("JARVIS", "XAUUSD")
         )
-        assertTrue(setup.contains("\"model\":\"models/gemini-3.5-transcribe-live\""), setup)
+        assertTrue(setup.contains("\"model\":\"models/gemini-transcribe-live-1\""), setup)
         assertTrue(setup.contains("\"response_modalities\":[\"TEXT\"]"), setup)
         assertTrue(setup.contains("\"languageCodes\":[]"), "ปล่อยว่าง = ตรวจภาษาเอง: $setup")
         assertTrue(setup.contains("\"mode\":\"SMART\""), setup)
@@ -447,7 +448,7 @@ class LiveSessionReviewFixesTest {
             languageCodes = emptyList(),
             customVocabulary = emptyList()
         )
-        assertTrue(setup.contains("\"model\":\"models/gemini-3.5-live-translate-preview\""), setup)
+        assertTrue(setup.contains("\"model\":\"models/gemini-4-live-translate\""), setup)
         assertTrue(setup.contains("\"response_modalities\":[\"AUDIO\"]"), setup)
         assertTrue(setup.contains("\"translationConfig\":{\"targetLanguageCode\":\"th\",\"echoTargetLanguage\":true}"), setup)
         assertTrue(setup.contains("\"input_audio_transcription\":{}"), setup)

@@ -2,7 +2,7 @@ package com.skyliner2008.jarvis.automation.agent
 
 import com.skyliner2008.jarvis.automation.backtest.LongTaskRunner
 import com.skyliner2008.jarvis.logDebug
-import kotlin.jvm.Volatile
+import kotlin.concurrent.Volatile
 
 /**
  * AgentTaskManager — Live เป็นเอเจนต์หลัก มอบงานให้ "chat session" ทำเบื้องหลัง

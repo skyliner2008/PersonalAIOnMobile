@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.controller
 
+import com.skyliner2008.jarvis.currentTimeMillis
+
 import com.skyliner2008.jarvis.data.LiveSpecialistService
 import com.skyliner2008.jarvis.data.MeetingArchive
 import com.skyliner2008.jarvis.data.MeetingRecord
@@ -187,7 +189,7 @@ class SpecialistSessionController(
         _isPaused.value = false
         _elapsedMs.value = 0L
         accumulatedActiveMs = 0L
-        activeSinceMs = System.currentTimeMillis()
+        activeSinceMs = currentTimeMillis()
         startedAtWallClockMs = activeSinceMs
 
         val previous = sessionJob
@@ -243,7 +245,7 @@ class SpecialistSessionController(
 
     /** ชื่อบันทึกรูปแบบ "วัน/เดือน/ปี-เวลา" ตามเวลาเครื่อง */
     private fun meetingTitle(startedAtMs: Long): String {
-        val at = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis()
+        val at = if (startedAtMs > 0L) startedAtMs else currentTimeMillis()
         val local = kotlinx.datetime.Instant.fromEpochMilliseconds(at)
             .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
         fun two(v: Int) = if (v < 10) "0$v" else "$v"
@@ -252,7 +254,7 @@ class SpecialistSessionController(
 
     private fun currentActiveMs(): Long =
         accumulatedActiveMs +
-            if (!_isPaused.value && activeSinceMs > 0L) System.currentTimeMillis() - activeSinceMs else 0L
+            if (!_isPaused.value && activeSinceMs > 0L) currentTimeMillis() - activeSinceMs else 0L
 
     /** เริ่ม/คืนการถือไมค์ให้โหมดนี้ */
     private fun startMic() {
@@ -271,7 +273,7 @@ class SpecialistSessionController(
 
     private fun appendSegment(kind: LiveSpecialistService.TranscriptKind, text: String) {
         if (text.isBlank()) return
-        _segments.update { it + Segment(kind, text, System.currentTimeMillis()) }
+        _segments.update { it + Segment(kind, text, currentTimeMillis()) }
     }
 
     private fun appendTranscript(event: LiveSpecialistService.TranscriptEvent) {
@@ -286,7 +288,7 @@ class SpecialistSessionController(
                 current.dropLast(1) + last.copy(text = mergeText(last.text, event.text))
             } else {
                 openSegmentKinds.add(event.kind)
-                current + Segment(event.kind, event.text.trim(), System.currentTimeMillis())
+                current + Segment(event.kind, event.text.trim(), currentTimeMillis())
             }
         }
     }
@@ -317,7 +319,7 @@ class SpecialistSessionController(
     fun resume() {
         if (!_isPaused.value) return
         _isPaused.value = false
-        activeSinceMs = System.currentTimeMillis()
+        activeSinceMs = currentTimeMillis()
         startMic()
         logDebug("Specialist", "Resumed — mic re-acquired")
     }
@@ -371,7 +373,7 @@ class SpecialistSessionController(
                 // เก็บไว้ในแท็บ "สรุปประชุม" แทนการยิงเข้าห้องแชทหลัก (แชทจะได้ไม่ปนกับบันทึกงาน)
                 saveRecord(
                     MeetingRecord(
-                        id = startedAtWallClockMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                        id = startedAtWallClockMs.takeIf { it > 0L } ?: currentTimeMillis(),
                         title = meetingTitle(startedAtWallClockMs),
                         durationMs = activeMsAtStop,
                         summary = result,

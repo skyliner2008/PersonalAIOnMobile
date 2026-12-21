@@ -69,13 +69,6 @@
         android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- Background voice/camera service -->
-        <service
-            android:name=".service.JarvisService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="microphone|camera" />
-
         <!-- Floating Widget overlay service -->
         <service
             android:name=".service.FloatingWidgetService"

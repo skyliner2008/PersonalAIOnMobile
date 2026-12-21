@@ -17,7 +17,6 @@ import androidx.core.content.ContextCompat
 import android.os.PowerManager
 import com.skyliner2008.jarvis.db.DatabaseDriverFactory
 import com.skyliner2008.jarvis.service.FloatingWidgetService
-import com.skyliner2008.jarvis.service.JarvisService
 import com.skyliner2008.jarvis.service.JarvisAutomationService
 import com.skyliner2008.jarvis.voice.VoiceManager
 import com.skyliner2008.jarvis.tools.file.FileToolExecutor
@@ -546,6 +545,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        avatarStage?.destroy()
+        avatarStage = null
         if (instance == this) com.skyliner2008.jarvis.avatar.ScreenDimmer.handler = null
         testEmotionReceiver?.let {
             try {
@@ -587,16 +588,13 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun startJarvisService() {
-        // Main Jarvis Service (Voice/Vision)
-        val mainIntent = Intent(this, JarvisService::class.java)
-        // Automation Engine Service (1-60 min Polling)
+        // Automation Engine Service (1-60 min Polling, specialUse FGS)
+        // Note: removed legacy empty JarvisService stub (microphone|camera START_STICKY FGS crashed on Android 14+)
         val autoIntent = Intent(this, JarvisAutomationService::class.java)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(mainIntent)
             startForegroundService(autoIntent)
         } else {
-            startService(mainIntent)
             startService(autoIntent)
         }
     }

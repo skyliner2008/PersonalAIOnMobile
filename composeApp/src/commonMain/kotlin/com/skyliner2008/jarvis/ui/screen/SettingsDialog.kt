@@ -106,8 +106,8 @@ private val ProviderMetas = listOf(
     ProviderMeta("minimax",    "MiniMax",          "minimax-…", "minimax-…"),
 )
 
-/** provider ที่ปุ่ม "Show free models only" ใช้ได้ (Groq ทุก model ฟรี ถือว่าผ่าน filter เสมอ) */
-private val freeFilterProviders = setOf("openrouter", "groq")
+/** provider ที่ปุ่ม "Show free models only" ใช้ได้ (Gemini กรองโมเดล 0/0 paid-only ออก, Groq ฟรีทั้งหมด) */
+private val freeFilterProviders = setOf("gemini", "openrouter", "groq")
 
 /** รายการเช็กสิทธิ์/การตั้งค่าระบบ (สร้างจากฝั่ง Android แล้วส่งเข้ามา) */
 data class SetupCheckItem(

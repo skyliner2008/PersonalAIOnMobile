@@ -82,7 +82,7 @@ class AdkServerLlmProvider(
         options: LlmOptions
     ): LlmResult {
         val url = "${serverBaseUrl.trimEnd('/')}/api/adk/chat"
-        val modelName = options.model ?: "gemini-2.0-flash-exp"
+        val modelName = options.model ?: com.skyliner2008.jarvis.data.ModelConfig.DEFAULT_MAIN_MODEL
 
         val requestBody = buildJsonObject {
             put("model", modelName.substringAfterLast("/"))

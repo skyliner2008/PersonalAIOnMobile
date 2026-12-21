@@ -51,6 +51,8 @@ OLD_Code/
 
 # Serena / session artifacts / local logs
 .serena/
+.claude/settings.local.json
+.claude/worktrees/
 **/GeminiService.HEAD.kt
 logcat*.txt
 scripts/patches/

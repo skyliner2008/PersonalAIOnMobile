@@ -1,6 +1,9 @@
 package com.skyliner2008.jarvis.data
 
+import com.skyliner2008.jarvis.PlatformLock
+import com.skyliner2008.jarvis.currentTimeMillis
 import com.skyliner2008.jarvis.logDebug
+import kotlin.concurrent.Volatile
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.CloseReason
@@ -57,27 +60,32 @@ object LiveWorker {
 
     private const val THINKING_LIVE = "gemini-3.8-live-extended-thinking"
     private const val GENERAL_LIVE = "gemini-3.8-live"
+    private const val FLASH_31_LIVE = "gemini-3.1-flash-live-preview"
     private const val HEAVY_LIVE = "gemini-2.5-flash-native-audio-preview-12-2025"
-    /** the voice's model — never a worker, its TPM is the conversation's */
-    const val VOICE_LIVE = "gemini-3.1-flash-live-preview"
+    private const val GEMINI_4_LIVE = "gemini-4-live"
+    /** Default primary voice model — reserved for the live voice session so workers never steal its 65K TPM */
+    const val VOICE_LIVE = ModelConfig.DEFAULT_LIVE_MODEL
+
+    /** Currently active voice model in Settings/LiveGeminiService — dynamically excluded from worker runs */
+    @Volatile var activeVoiceModel: String = VOICE_LIVE
 
     /**
-     * THINKING used to start with gemini-3.8-live-extended-thinking. On the phone (2026-10-04 00:26–02:22) it gave no
-     * answer to any job: turns ended empty, or it said "กำลังวิเคราะห์ข้อมูลกราฟครับ" and stopped, or — listened to
-     * for a later turn — said "ขออภัย เกิดข้อผิดพลาดขึ้นในระบบขณะประมวลผลข้อมูลครับ"; each try held a wake up to 25 s,
-     * while gemini-3.8-live answered every wake through the call in 3–7 s. It is the last resort now.
+     * All worker candidates are Unlimited RPM & Unlimited RPD on Free Tier (verified 2026-12-21).
+     * Moving voice to `gemini-4-live` frees up `gemini-3.1-flash-live-preview` (65K TPM) as an extra
+     * unlimited-RPD worker alongside `gemini-3.8-live` (65K TPM) and `2.5-native-audio` (1M TPM).
+     * `gemini-3.8-live-extended-thinking` stays last resort due to empty/filler turns observed on device.
      */
     fun candidates(kind: Kind): List<String> = when (kind) {
-        Kind.HEAVY -> listOf(HEAVY_LIVE, GENERAL_LIVE)
-        Kind.THINKING, Kind.GENERAL, Kind.SEARCH -> listOf(GENERAL_LIVE, HEAVY_LIVE, THINKING_LIVE)
+        Kind.HEAVY -> listOf(HEAVY_LIVE, GENERAL_LIVE, FLASH_31_LIVE, GEMINI_4_LIVE)
+        Kind.THINKING, Kind.GENERAL, Kind.SEARCH -> listOf(GENERAL_LIVE, FLASH_31_LIVE, HEAVY_LIVE, GEMINI_4_LIVE, THINKING_LIVE)
     }
 
     /** off = every caller goes straight to the chat models */
-    @kotlin.jvm.Volatile var enabled: Boolean = true
+    @Volatile var enabled: Boolean = true
 
     // the app's client and key pool (JarvisOrchestrator.updateGeminiApiKeys); services that run without the UI pass their own
-    @kotlin.jvm.Volatile private var defaultClient: HttpClient? = null
-    @kotlin.jvm.Volatile private var defaultKeys: List<String> = emptyList()
+    @Volatile private var defaultClient: HttpClient? = null
+    @Volatile private var defaultKeys: List<String> = emptyList()
 
     fun configure(client: HttpClient, keys: List<String>) {
         defaultClient = client
@@ -88,7 +96,7 @@ object LiveWorker {
     private val gate = Mutex()
     /** model → rested until (ms): setup refused, model missing, quota on every key */
     private val rested = mutableMapOf<String, Long>()
-    private val restLock = Any()
+    private val restLock = PlatformLock()
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -116,13 +124,13 @@ object LiveWorker {
         if (!enabled) return null
         val pool = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (pool.isEmpty() || prompt.isBlank()) return null
-        val t0 = System.currentTimeMillis()
+        val t0 = currentTimeMillis()
         // null from runJob = it gave up and logged why; only a run cut off by the timeout is "no answer in Xms"
         // (it used to say "no answer in 30000ms" 48 ms in, when every model had failed to connect)
         var ranOut = true
         return withTimeoutOrNull(timeoutMs) {
             gate.withLock {
-                val waited = System.currentTimeMillis() - t0
+                val waited = currentTimeMillis() - t0
                 if (waited > 500) logDebug("LiveWorker", "⏳ $kind waited ${waited}ms for the worker")
                 runJob(client, pool, prompt, system, kind, t0, accept).also { ranOut = false }
             }
@@ -153,8 +161,8 @@ object LiveWorker {
                 when (outcome) {
                     is Outcome.Done -> {
                         NetworkErrors.markReached()
-                        synchronized(restLock) { missedJobs.remove(model) }
-                        val ms = System.currentTimeMillis() - t0
+                        restLock.withLock { missedJobs.remove(model) }
+                        val ms = currentTimeMillis() - t0
                         logDebug(
                             "LiveWorker",
                             "✅ $kind model=$model key=${i + 1}/${keys.size} ${ms}ms ${outcome.text.length} chars via=${if (outcome.viaTool) "tool" else "speech"}" +
@@ -311,13 +319,13 @@ object LiveWorker {
         )
         fun note(): String? = when {
             resent -> "after resending as realtime text"
-            turns > 0 -> "in turn ${turns + 1}, ${System.currentTimeMillis() - firstTurnEnd}ms after turn 1 ended" +
+            turns > 0 -> "in turn ${turns + 1}, ${currentTimeMillis() - firstTurnEnd}ms after turn 1 ended" +
                 (said.firstOrNull()?.let { " saying \"${it.take(40)}\"" } ?: " empty")
             else -> null
         }
         while (true) {
             val next = if (listenSince == 0L) incoming.receiveCatching()
-            else withTimeoutOrNull(maxOf(1L, listenSince + followUpMs - System.currentTimeMillis())) { incoming.receiveCatching() }
+            else withTimeoutOrNull(maxOf(1L, listenSince + followUpMs - currentTimeMillis())) { incoming.receiveCatching() }
                 ?: return failed("no answer in the ${followUpMs / 1000}s after turn $turns ended")
             val raw = next.getOrNull() ?: break
             if ("\"inlineData\"" in raw) audio++
@@ -329,7 +337,7 @@ object LiveWorker {
             val sc = msg.serverContent
             // a later turn is under way — usage reports and the like do not hold the session open
             if (listenSince > 0L && (calls.isNotEmpty() || sc?.modelTurn != null || sc?.outputTranscription != null)) {
-                listenSince = System.currentTimeMillis()
+                listenSince = currentTimeMillis()
             }
             calls.firstOrNull { it.name == SUBMIT_TOOL }?.let { call ->
                 val text = call.args?.get("text")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
@@ -347,10 +355,10 @@ object LiveWorker {
             if (speechAnswers && text.isNotBlank() && accept(text)) return Outcome.Done(text, viaTool = false, note = note())
             if (text.isNotBlank()) said += text
             turns++
-            if (turns == 1) firstTurnEnd = System.currentTimeMillis()
+            if (turns == 1) firstTurnEnd = currentTimeMillis()
             when {
                 // a model that talks while it thinks: listen for its answer in a later turn (up to 3 turns)
-                !speechAnswers && turns < 3 -> listenSince = System.currentTimeMillis()
+                !speechAnswers && turns < 3 -> listenSince = currentTimeMillis()
                 speechAnswers && text.isBlank() && said.isEmpty() && resendJson != null && !resent -> {
                     resent = true
                     send(resendJson)
@@ -457,11 +465,12 @@ object LiveWorker {
 
     /** this kind's worker models the project can use now: not the voice's, not dead, not resting */
     fun usableModels(kind: Kind): List<String> {
-        val now = System.currentTimeMillis()
+        val now = currentTimeMillis()
+        val voiceInUse = activeVoiceModel.removePrefix("models/").trim().ifBlank { VOICE_LIVE }
         val seen = runCatching { ModelConfig.getLiveFallbackChain() }.getOrDefault(emptyList())
         return candidates(kind).filter { m ->
-            m != VOICE_LIVE && !ModelConfig.isModelDead(m) &&
-                synchronized(restLock) { (rested[m] ?: 0L) <= now } &&
+            m != voiceInUse && m != VOICE_LIVE && !ModelConfig.isModelDead(m) &&
+                restLock.withLock { (rested[m] ?: 0L) <= now } &&
                 (seen.isEmpty() || m in seen || m in ModelConfig.SEED_LIVE_MODELS)
         }
     }
@@ -477,16 +486,17 @@ object LiveWorker {
     private fun restFor(model: String, f: Outcome.Failed): Long {
         if (f.stage == Stage.SETUP) return 30 * 60_000L
         if (f.stage != Stage.ANSWER) return 2 * 60_000L
-        val n = synchronized(restLock) { ((missedJobs[model] ?: 0) + 1).also { missedJobs[model] = it } }
+        val n = restLock.withLock { ((missedJobs[model] ?: 0) + 1).also { missedJobs[model] = it } }
         return if (n >= 2) 30 * 60_000L else 2 * 60_000L
     }
 
     private fun rest(model: String, ms: Long) {
-        synchronized(restLock) { rested[model] = System.currentTimeMillis() + ms }
+        restLock.withLock { rested[model] = currentTimeMillis() + ms }
     }
 
     internal fun resetForTesting() {
-        synchronized(restLock) { rested.clear(); missedJobs.clear() }
+        restLock.withLock { rested.clear(); missedJobs.clear() }
+        activeVoiceModel = VOICE_LIVE
         enabled = true
     }
 }

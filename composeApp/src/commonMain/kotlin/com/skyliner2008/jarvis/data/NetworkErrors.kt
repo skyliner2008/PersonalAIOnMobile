@@ -1,5 +1,8 @@
 package com.skyliner2008.jarvis.data
 
+import com.skyliner2008.jarvis.currentTimeMillis
+import kotlin.concurrent.Volatile
+
 /**
  * The phone cannot reach a host at all (no DNS, no route) — the network's fault, not the model's or the key's.
  *
@@ -34,16 +37,16 @@ object NetworkErrors {
             "network is unreachable" in r
     }
 
-    @kotlin.jvm.Volatile private var lastUnreachableAt = 0L
-    @kotlin.jvm.Volatile private var lastReachedAt = 0L
+    @Volatile private var lastUnreachableAt = 0L
+    @Volatile private var lastReachedAt = 0L
 
-    fun markUnreachable(nowMs: Long = System.currentTimeMillis()) { lastUnreachableAt = nowMs }
+    fun markUnreachable(nowMs: Long = currentTimeMillis()) { lastUnreachableAt = nowMs }
 
     /** an answer came back from the network */
-    fun markReached(nowMs: Long = System.currentTimeMillis()) { lastReachedAt = nowMs }
+    fun markReached(nowMs: Long = currentTimeMillis()) { lastReachedAt = nowMs }
 
     /** the last network call failed for want of a network, recently, and nothing has got through since */
-    fun isDown(nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun isDown(nowMs: Long = currentTimeMillis()): Boolean {
         val down = lastUnreachableAt
         return down > 0 && down >= lastReachedAt && nowMs - down < DOWN_FOR_MS
     }

@@ -145,9 +145,11 @@ internal class LiveVoiceAlertEngine(
 
 
     private val LIVE_VOICE_MODELS = listOf(
-        "gemini-2.5-flash-native-audio-preview-09-2025" to "Live 2.5 Native (09-2025)",
-        "gemini-2.5-flash-native-audio-latest" to "Live 2.5 Native Latest",
-        "gemini-3.1-flash-live-preview" to "Live 3.1"
+        "gemini-4-live" to "Live 4",
+        "gemini-3.8-live" to "Live 3.8",
+        "gemini-3.1-flash-live-preview" to "Live 3.1",
+        "gemini-3.8-live-extended-thinking" to "Live 3.8 Thinking",
+        "gemini-2.5-flash-native-audio-preview-12-2025" to "Live 2.5 Native (1M TPM)"
     )
 
 

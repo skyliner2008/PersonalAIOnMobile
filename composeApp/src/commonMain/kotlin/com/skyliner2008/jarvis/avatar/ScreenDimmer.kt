@@ -8,10 +8,10 @@ import com.skyliner2008.jarvis.logDebug
  * the screen back its own brightness. The platform sets [handler]: a level 0..1, or null = the system's own.
  */
 object ScreenDimmer {
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var handler: ((Float?) -> Unit)? = null
 
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var dimmed: Boolean = false
         private set
 

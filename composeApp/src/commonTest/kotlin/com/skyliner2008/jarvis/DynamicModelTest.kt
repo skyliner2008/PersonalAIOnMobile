@@ -117,7 +117,7 @@ class DynamicModelTest {
         ModelConfig.markModelDead("gemini-3.1-flash-live-preview")
         val chainAfterDead = ModelConfig.getLiveFallbackChain("gemini-3.1-flash-live-preview")
         assertFalse(chainAfterDead.contains("gemini-3.1-flash-live-preview"), "Dead live model must be excluded from chain")
-        assertEquals("gemini-3.8-live", chainAfterDead.first(), "Chain must fall back to the newest live model")
+        assertEquals("gemini-4-live", chainAfterDead.first(), "Chain must fall back to the newest live model (Gemini 4 Live)")
     }
 
     @Test
@@ -149,10 +149,45 @@ class DynamicModelTest {
     }
 
     @Test
-    fun testDefaultLiveModel_IsNewestFlashLive() {
-        // 2026-09-16: console ของ project มี Gemini 3.8 Live (65K TPM, RPD ไม่จำกัด) เป็นรุ่นใหม่สุด
-        assertEquals("gemini-3.8-live", ModelConfig.DEFAULT_LIVE_MODEL)
-        assertEquals("gemini-3.8-live-extended-thinking", ModelConfig.DEEP_THINKING_LIVE_MODEL)
+    fun testDefaultLiveModel_IsNewestGemini4Live() {
+        // 2026-12-21: Gemini 4 Live (65K TPM, Unlimited RPM/RPD, >3x faster TTFA) is primary
+        assertEquals("gemini-4-live", ModelConfig.DEFAULT_LIVE_MODEL)
+        assertEquals("gemini-4-live", ModelConfig.DEEP_THINKING_LIVE_MODEL)
+        assertEquals("gemini-4-live-translate", ModelConfig.TRANSLATE_LIVE_MODEL)
+        assertEquals("gemini-transcribe-live-1", ModelConfig.TRANSCRIBE_LIVE_MODEL)
+        assertEquals("gemini-embedding-2", ModelConfig.EMBEDDING_MODEL)
+        assertEquals("gemini-decision-2", ModelConfig.DECISION_MODEL)
+    }
+
+    @Test
+    fun testFreeTierClassificationAndSpillover() {
+        // Primary 500 RPD Flash-Lite models come first, followed by 14.4K RPD Gemma 4 spillover
+        val chain = ModelConfig.getFallbackChain()
+        assertEquals("gemini-3.5-flash-lite", chain[0])
+        assertEquals("gemini-3.1-flash-lite", chain[1])
+        assertTrue(chain.contains("gemma-4-31b-it"), "Gemma 4 31B (14.4K RPD) must be in spillover chain: $chain")
+        assertTrue(chain.contains("gemma-4-26b-a4b-it"), "Gemma 4 26B (14.4K RPD) must be in spillover chain: $chain")
+        assertFalse(chain.contains("gemini-4-hydrogen"), "20-RPD frontier model must stay reserved unless chosen by user")
+        assertFalse(chain.contains("gemini-2.5-flash-lite"), "Legacy 20-RPD 2.5-flash-lite must not be in auto chain")
+
+        // Paid-only models (0/0 on Free Tier) must be flagged as non-free
+        assertFalse(ModelConfig.isFreeTierModel("gemini-4-neon"))
+        assertFalse(ModelConfig.isFreeTierModel("gemini-4-carbon"))
+        assertFalse(ModelConfig.isFreeTierModel("gemini-3.1-pro"))
+        assertTrue(ModelConfig.isFreeTierModel("gemini-4-hydrogen"))
+        assertTrue(ModelConfig.isFreeTierModel("gemma-4-31b-it"))
+        assertTrue(ModelConfig.isFreeTierModel("gemini-4-live"))
+
+        // RPD-capped live models (20 RPD / 5 RPD) must rank below unlimited-RPD live models
+        assertTrue(ModelConfig.isUnlimitedRpdLiveModel("gemini-4-live"))
+        assertFalse(ModelConfig.isUnlimitedRpdLiveModel("gemini-live-1"))
+        assertFalse(ModelConfig.isUnlimitedRpdLiveModel("gemini-live-duplex-1"))
+
+        // Exhausting both Flash-Lite models spills over cleanly to Gemma 4 (28,800 RPD combined)
+        ModelConfig.markModelQuotaExhausted("gemini-3.5-flash-lite", dailyQuota = true)
+        ModelConfig.markModelQuotaExhausted("gemini-3.1-flash-lite", dailyQuota = true)
+        val afterExhaust = ModelConfig.getFallbackChain()
+        assertEquals("gemma-4-31b-it", afterExhaust.first())
     }
 
     @Test

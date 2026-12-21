@@ -8,7 +8,6 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.sqlDelight)
     alias(libs.plugins.kotlinx.serialization)
-    alias(libs.plugins.googleServices)
 }
 
 // iOS target is temporarily disabled — re-enable with: ./gradlew build -PenableIos=true
@@ -62,13 +61,6 @@ kotlin {
             // Upgraded from 1.19.2 → 1.23.0 for 16 KB page size alignment (Google Play requirement Nov 2025)
             implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.0")
 
-            // Ktor Android Client for downloading large files
-            implementation(libs.ktor.client.android)
-
-            // Firebase
-            implementation(project.dependencies.platform(libs.firebase.bom))
-            implementation(libs.firebase.vertexai.get().toString())
-
             // Avatar mode: the Godot engine (see the `dependencies` block below for the engine itself)
             implementation(libs.androidx.fragment)
             implementation(libs.androidx.documentfile)
@@ -76,7 +68,6 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
-            implementation(libs.compose.material)
             implementation(libs.compose.material3)
             implementation(libs.compose.icons.core)
             implementation(libs.compose.icons.extended)
@@ -94,7 +85,6 @@ kotlin {
             implementation(libs.ktor.client.websockets)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.multiplatform.webview)
-            implementation(kotlin("reflect"))
         }
         if (enableIos) {
             iosMain.dependencies {
@@ -116,24 +106,32 @@ android {
         applicationId = "com.skyliner2008.jarvis"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
         jniLibs {
-            // the Godot engine is ~75 MB per ABI: phones only (Avatar mode checks for arm64 before starting it)
+            // Phones are arm64-v8a; excluding non-arm64 native libs across Godot, MediaPipe, ONNX Runtime & ML Kit
+            // saves ~60+ MB per APK (x86/x86_64/armeabi-v7a libonnxruntime.so alone is ~60 MB)
             excludes += listOf(
                 "lib/armeabi-v7a/libgodot_android.so",
                 "lib/x86/libgodot_android.so",
                 "lib/x86_64/libgodot_android.so",
-                // MediaPipe's hands (~10 MB per ABI) serve Avatar mode only — arm64 like the engine
-                // (HandTracker logs "Hand model unavailable" elsewhere, and no hands are detected)
                 "lib/armeabi-v7a/libmediapipe_tasks_jni.so",
                 "lib/x86/libmediapipe_tasks_jni.so",
-                "lib/x86_64/libmediapipe_tasks_jni.so"
+                "lib/x86_64/libmediapipe_tasks_jni.so",
+                "lib/armeabi-v7a/libonnxruntime.so",
+                "lib/x86/libonnxruntime.so",
+                "lib/x86_64/libonnxruntime.so",
+                "lib/armeabi-v7a/libonnxruntime4j_jni.so",
+                "lib/x86/libonnxruntime4j_jni.so",
+                "lib/x86_64/libonnxruntime4j_jni.so",
+                "lib/armeabi-v7a/libmlkitcommonpipeline.so",
+                "lib/x86/libmlkitcommonpipeline.so",
+                "lib/x86_64/libmlkitcommonpipeline.so"
             )
         }
     }
@@ -153,7 +151,12 @@ android {
     }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {

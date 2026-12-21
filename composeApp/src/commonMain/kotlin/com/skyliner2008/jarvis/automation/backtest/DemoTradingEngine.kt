@@ -254,10 +254,15 @@ class DemoTradingEngine(
     }
 
     override suspend fun closePosition(positionId: String): String =
-        executeClose(positionId)?.let { "DEMO position closed: $positionId net P/L=${"%.2f".format(it.netPnl)}" }
-            ?: "DEMO position not found: $positionId"
+        executeClose(positionId)?.let {
+            val rounded = kotlin.math.round(it.netPnl * 100.0) / 100.0
+            "DEMO position closed: $positionId net P/L=$rounded"
+        } ?: "DEMO position not found: $positionId"
 
-    suspend fun executeClose(positionId: String, holdingDays: Double = Double.NaN): CloseResult? {
+    suspend fun executeClose(positionId: String, holdingDays: Double = Double.NaN): CloseResult? =
+        closePositionInternal(positionId, holdingDays)
+
+    private fun closePositionInternal(positionId: String, holdingDays: Double = Double.NaN): CloseResult? {
         val position = positions.remove(positionId) ?: return null
         val gross = floatingPnl(position)
         val effectiveHoldingDays = if (holdingDays.isNaN()) {
@@ -294,7 +299,7 @@ class DemoTradingEngine(
             val hitSl = position.stopLoss?.let { if (position.buy) quote.bid <= it else quote.ask >= it } == true
             val hitTp = position.takeProfit?.let { if (position.buy) quote.bid >= it else quote.ask <= it } == true
             position.id.takeIf { hitSl || hitTp }
-        }.forEach { id -> kotlinx.coroutines.runBlocking { executeClose(id) } }
+        }.forEach { id -> closePositionInternal(id) }
     }
 
     fun updatePrice(symbol: String, price: Double) {

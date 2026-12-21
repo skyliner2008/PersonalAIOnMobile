@@ -1,6 +1,6 @@
 package com.skyliner2008.jarvis.ai
 
-import kotlin.jvm.Volatile
+import kotlin.concurrent.Volatile
 
 /**
  * สะพานจาก background service (alert/hotword) ไปยัง Live voice session ที่ผู้ใช้เปิดคุยอยู่

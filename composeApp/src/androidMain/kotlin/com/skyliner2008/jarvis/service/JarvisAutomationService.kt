@@ -346,7 +346,7 @@ class JarvisAutomationService : Service() {
             "🔔 FIRE '${job.name}' [${job.tool_name}] symbol=${job.symbol} value=$value | " +
             "mode=$delivery aiSummary=${settingEnabled("alert_ai_summary", true)} " +
             "voice=${settingEnabled("alert_voice", true)}/${setting("alert_voice_engine").ifBlank { "device" }} " +
-            "model=${setting("model_name").ifBlank { "gemini-2.0-flash" }}")
+            "model=${setting("model_name").ifBlank { com.skyliner2008.jarvis.data.ModelConfig.DEFAULT_MAIN_MODEL }}")
 
 
         // ── AI Strategy Supervisor (Unified SMC เท่านั้น, โหมด ai) — gate ก่อนแจ้งผู้ใช้ ──

@@ -1,5 +1,6 @@
 package com.skyliner2008.jarvis.data
 
+import com.skyliner2008.jarvis.currentTimeMillis
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.logError
 import io.ktor.client.HttpClient
@@ -26,24 +27,25 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlin.jvm.Volatile
+import kotlin.concurrent.Volatile
 
 /**
  * LiveSpecialistService — session สำหรับโมเดล Live "เฉพาะทาง" ที่ไม่ใช่ผู้ช่วยสนทนา
  *
  * ความสามารถจริงตามเอกสาร Gemini (ตรวจ 2026-09-16):
  *
- * โหมดประชุม — gemini-3.5-transcribe-live
- *  - ถอดเสียงเรียลไทม์ 85+ ภาษา ตรวจภาษาเองได้ รองรับสลับภาษากลางประโยค
- *  - โหมด SMART ตัดคำฟุ่มเฟือย จัดวรรคตอน/ย่อหน้าให้อ่านง่าย
- *  - custom vocabulary ได้ถึง 1,000 คำ (ผลดีที่สุดราว 100 คำ)
- *  - ไม่รองรับ speaker diarization และไม่รองรับ timestamp ระดับคำ (มีเฉพาะโหมดไฟล์)
+ * โหมดประชุม — gemini-transcribe-live-1 (fallback: gemini-3.5-transcribe-live)
+ *  - ถอดเสียงเรียลไทม์ 88 ภาษา ตรวจภาษาเองได้ 50K TPM (เพิ่มขึ้น 2.5x) RPD ไม่จำกัด
+ *  - โหมด SMART ตัดคำฟุ่มเฟือย จัดวรรคตอน/ย่อหน้าให้อ่านง่าย รองรับ voice editing
+ *  - custom vocabulary ได้ถึง 1,000 คำ
+ *  - ไม่รองรับ speaker diarization และไม่รองรับ timestamp ระดับคำ (มีเฉพาะ gemini-transcribe-1 โหมดไฟล์)
  *  - หนึ่ง session ยาวได้ไม่เกิน 10 นาที จึงต้องต่อ session ใหม่ระหว่างทาง
  *
- * โหมดแปลภาษา — gemini-3.5-live-translate-preview
- *  - แปลเสียงเป็นเสียง 70+ ภาษา แบบสตรีมต่อเนื่อง ไม่รอจบประโยค
+ * โหมดแปลภาษา — gemini-4-live-translate (fallback: gemini-3.5-live-translate-preview)
+ *  - แปลเสียงเป็นเสียง 70+ ภาษา (4,900+ คู่ภาษา) เริ่มแปลใน <2 วิ เร็วขึ้น ~2x, จัดการ echo ดีขึ้น
+ *  - session ยาวต่อเนื่องได้ถึง 60 นาที, RPD ไม่จำกัด, 20K TPM
  *  - ได้ transcript ทั้งต้นทางและคำแปล
- *  - รับเฉพาะเสียง ไม่รองรับ tool และไม่รองรับ system instruction
+ *  - รับเฉพาะเสียง ไม่รองรับ tool และไม่รองรับ thinking/text input
  *
  * ทั้งสองโหมดแยกจาก session ผู้ช่วย (LiveGeminiService) โดยสิ้นเชิง — คนละ WebSocket คนละหน้าจอ
  */
@@ -137,10 +139,12 @@ class LiveSpecialistService(private val client: HttpClient) {
         sessionCount = 0
         audioFramesSent = 0L
         currentMode = mode
-        val model = when (mode) {
-            Mode.MEETING -> ModelConfig.TRANSCRIBE_LIVE_MODEL
-            Mode.TRANSLATE -> ModelConfig.TRANSLATE_LIVE_MODEL
-        }
+        val modelCandidates = when (mode) {
+            Mode.MEETING -> listOf(ModelConfig.TRANSCRIBE_LIVE_MODEL, ModelConfig.TRANSCRIBE_LIVE_FALLBACK)
+            Mode.TRANSLATE -> listOf(ModelConfig.TRANSLATE_LIVE_MODEL, ModelConfig.TRANSLATE_LIVE_FALLBACK)
+        }.distinct()
+        var modelIdx = 0
+        var model = modelCandidates[modelIdx]
 
         logDebug(
             "LiveSpecialist",
@@ -152,8 +156,9 @@ class LiveSpecialistService(private val client: HttpClient) {
             sessionCount++
             _state.value = if (sessionCount == 1) State.Connecting else State.Rotating
             isSetupComplete = false
-            val startedAt = System.currentTimeMillis()
+            val startedAt = currentTimeMillis()
             sessionStartedAtMs = startedAt
+            var setupSucceededThisAttempt = false
             try {
                 client.webSocket(LiveProtocol.buildUrl(apiKey)) {
                     session = this
@@ -179,8 +184,9 @@ class LiveSpecialistService(private val client: HttpClient) {
                             else -> continue
                         }
                         handleFrame(raw)
+                        if (isSetupComplete) setupSucceededThisAttempt = true
                         // ต่อ session ใหม่ก่อนชนเพดาน 10 นาทีของ transcribe-live
-                        if (mode == Mode.MEETING && System.currentTimeMillis() - startedAt > meetingSessionRotateMs) {
+                        if (mode == Mode.MEETING && currentTimeMillis() - startedAt > meetingSessionRotateMs) {
                             logDebug("LiveSpecialist", "Rotating meeting session before the 10-minute cap")
                             break
                         }
@@ -192,16 +198,27 @@ class LiveSpecialistService(private val client: HttpClient) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError("LiveSpecialist", "Session error (${mode.name}): ${LiveProtocol.redactSecrets(e.message)}")
+                logError("LiveSpecialist", "Session error (${mode.name}/$model): ${LiveProtocol.redactSecrets(e.message)}")
                 if (!stopRequested) {
-                    _state.value = State.Error(LiveProtocol.redactSecrets(e.message).ifBlank { "เชื่อมต่อไม่สำเร็จ" })
-                    delay(1_500)
+                    if (!setupSucceededThisAttempt && modelIdx + 1 < modelCandidates.size) {
+                        modelIdx++
+                        model = modelCandidates[modelIdx]
+                        logDebug("LiveSpecialist", "↪ Falling back ${mode.name} specialist to $model")
+                    } else {
+                        _state.value = State.Error(LiveProtocol.redactSecrets(e.message).ifBlank { "เชื่อมต่อไม่สำเร็จ" })
+                        delay(1_500)
+                    }
                 }
             } finally {
                 session = null
                 isSetupComplete = false
             }
             if (stopRequested) break
+            if (!setupSucceededThisAttempt && modelIdx + 1 < modelCandidates.size) {
+                modelIdx++
+                model = modelCandidates[modelIdx]
+                logDebug("LiveSpecialist", "↪ Setup did not complete; switching ${mode.name} specialist to $model")
+            }
             // ปิดท่อนข้อความก่อนต่อ session ใหม่ เพื่อไม่ให้ประโยคคาบเกี่ยวกัน
             _transcripts.emit(TranscriptEvent(TranscriptKind.SOURCE, "", segmentClosed = true))
             _transcripts.emit(TranscriptEvent(TranscriptKind.TRANSLATED, "", segmentClosed = true))
@@ -273,7 +290,7 @@ class LiveSpecialistService(private val client: HttpClient) {
         if (msg.setupComplete != null) {
             isSetupComplete = true
             _state.value = State.Listening
-            val readyMs = System.currentTimeMillis() - sessionStartedAtMs
+            val readyMs = currentTimeMillis() - sessionStartedAtMs
             logDebug("LiveSpecialist", "✅ READY ${currentMode?.name ?: "?"} session #$sessionCount (${readyMs}ms)")
             return
         }

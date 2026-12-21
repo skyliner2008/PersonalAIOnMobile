@@ -80,8 +80,7 @@ class JarvisViewModel(
     private val fileHandler: (suspend (String, Map<String, String>) -> String)? = null,
     private val onDownloadLocalModel: (suspend (com.skyliner2008.jarvis.data.embedding.LocalOnnxEmbeddingProvider, (Float) -> Unit, Boolean) -> Unit)? = null
 ) : ViewModel() {
-    private val defaultMt5BridgeBaseUrl =
-        "https://parallelepipedonal-katy-nondeprecatingly.ngrok-free.dev"
+    private val defaultMt5BridgeBaseUrl = ""
 
     private val database = createDatabase(driverFactory).also { JarvisDatabaseHolder.install(it) }
     private val memoryManager = JarvisMemoryManager(database)

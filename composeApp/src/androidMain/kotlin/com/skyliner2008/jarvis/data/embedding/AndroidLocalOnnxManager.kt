@@ -10,7 +10,7 @@ import android.util.JsonToken
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.logError
 import io.ktor.client.*
-import io.ktor.client.engine.android.*
+import io.ktor.client.engine.okhttp.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -91,7 +91,7 @@ class AndroidLocalOnnxManager(
                 downloadProgress.value = 0f
                 val total = downloads.sumOf { it.third.toDouble() }.toFloat()
                 var done = 0f
-                HttpClient(Android).use { client ->
+                HttpClient(OkHttp).use { client ->
                     for ((url, dest, weight) in downloads) {
                         val skip = dest.exists() || (dest == tokenizerJson && tokenizerCache.exists())
                         if (!skip) {

@@ -6,7 +6,7 @@ import com.skyliner2008.jarvis.db.SignalTrackingRecord
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.tools.trading.Candle
 import kotlinx.datetime.Clock
-import kotlin.jvm.Volatile
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

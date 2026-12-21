@@ -1,5 +1,6 @@
 package com.skyliner2008.jarvis.automation.backtest
 
+import com.skyliner2008.jarvis.PlatformLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +49,7 @@ object LongTaskRunner {
     // กัน tool call ซ้ำจาก Live model / reconnect: งานเดียวกันที่ยังรันอยู่ต้องมีเพียง 1 instance
     // key ผูกกับ kind + title ซึ่ง caller สร้างจาก symbol/TF/strategy/apply แล้ว
     private val activeKeys = mutableMapOf<String, Long>()
+    private val activeKeysLock = PlatformLock()
 
     /**
      * เริ่มงานพื้นหลัง — block คืน (chatBody, speech)
@@ -57,6 +59,7 @@ object LongTaskRunner {
     const val MAX_CONCURRENT = 3
 
     private val jobs = mutableMapOf<Long, Job>()
+    private val jobsLock = PlatformLock()
 
     /** ยังเปิดงานใหม่ได้อีกไหม */
     fun canStartNew(): Boolean = _running.value.size < MAX_CONCURRENT
@@ -66,10 +69,10 @@ object LongTaskRunner {
 
     /** ยกเลิกงานที่กำลังรัน — คืน true ถ้าพบและยกเลิกสำเร็จ */
     fun cancel(id: Long): Boolean {
-        val job = synchronized(jobs) { jobs.remove(id) } ?: return false
+        val job = jobsLock.withLock { jobs.remove(id) } ?: return false
         job.cancel()
         _running.value = _running.value - id
-        synchronized(activeKeys) {
+        activeKeysLock.withLock {
             activeKeys.entries.removeAll { it.value == id }
         }
         com.skyliner2008.jarvis.logDebug("LongTask", "🛑 ยกเลิกงาน #$id ตามคำสั่ง")
@@ -78,14 +81,13 @@ object LongTaskRunner {
 
     fun launch(kind: String, title: String, block: suspend () -> Pair<String, String>): Long {
         val key = "$kind|${title.trim().lowercase()}"
-        synchronized(activeKeys) {
-            activeKeys[key]?.let { existingId ->
-                com.skyliner2008.jarvis.logDebug("LongTask", "♻️ DEDUP: ข้ามงานซ้ำ [$kind] $title — ใช้งาน #$existingId ที่กำลังรันอยู่")
-                return existingId
-            }
+        val existing = activeKeysLock.withLock { activeKeys[key] }
+        if (existing != null) {
+            com.skyliner2008.jarvis.logDebug("LongTask", "♻️ DEDUP: ข้ามงานซ้ำ [$kind] $title — ใช้งาน #$existing ที่กำลังรันอยู่")
+            return existing
         }
         val id = Clock.System.now().toEpochMilliseconds() * 1000 + Random.nextInt(1000)
-        synchronized(activeKeys) { activeKeys[key] = id }
+        activeKeysLock.withLock { activeKeys[key] = id }
         _running.value = _running.value + (id to title)
         com.skyliner2008.jarvis.logDebug("LongTask", "▶ เริ่มงานพื้นหลัง #$id [$kind] $title (กำลังรัน ${_running.value.size} งาน)")
         val job = scope.launch {
@@ -99,16 +101,16 @@ object LongTaskRunner {
                 com.skyliner2008.jarvis.logError("LongTask", "❌ งาน #$id [$kind] พัง: ${e.message}", e)
                 Triple("❌ **$title** ไม่สำเร็จ: ${e.message}", "งาน $title ไม่สำเร็จครับ", false)
             }
-            synchronized(activeKeys) {
+            activeKeysLock.withLock {
                 if (activeKeys[key] == id) activeKeys.remove(key)
             }
             _running.value = _running.value - id
-            synchronized(jobs) { jobs.remove(id) }
+            jobsLock.withLock { jobs.remove(id) }
             val elapsed = Clock.System.now().toEpochMilliseconds() - t0
             com.skyliner2008.jarvis.logDebug("LongTask", "✅ งาน #$id [$kind] เสร็จใน ${elapsed}ms — ส่งต่อให้ผู้ใช้")
             _completions.emit(Completion(id, kind, title, body, buildChatMeta(kind, id), speech, ok))
         }
-        synchronized(jobs) { jobs[id] = job }
+        jobsLock.withLock { jobs[id] = job }
         return id
     }
 

@@ -62,7 +62,7 @@ object RobotSoundPlayer {
      * Until when the robot's own sound plays (+ a short tail) — the mic hears it through the speaker: it is not the
      * user talking (UserVoiceDetector; logcat 2026-10-02 23:31:13 ALARM and 23:32:24 CONFUSED turned on "กำลังฟัง").
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var selfSoundUntilMs: Long = 0L
         private set
 

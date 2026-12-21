@@ -92,6 +92,18 @@ class AvatarStageHost(private val activity: FragmentActivity) {
         if (showing && engineUp) handler.postDelayed(releaseInBackground, RELEASE_AFTER_MS)
     }
 
+    /** MainActivity.onDestroy — release engine and clear singleton callbacks to avoid leaking Activity */
+    fun destroy() {
+        handler.removeCallbacksAndMessages(null)
+        showing = false
+        stopEngine()
+        AvatarLink.clearPending()
+        AvatarLink.onEngineGone = null
+        AvatarStage.platformAvailable = { false }
+        AvatarStage.platformShow = null
+        AvatarStage.platformReady = null
+    }
+
     fun isSupported(): Boolean =
         !gaveUp &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&

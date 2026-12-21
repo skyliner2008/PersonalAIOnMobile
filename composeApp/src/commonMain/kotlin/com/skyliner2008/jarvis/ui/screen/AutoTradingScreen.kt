@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -553,11 +552,11 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
             Text("AI REASONING MODEL", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
             Spacer(Modifier.height(4.dp))
 
-            // Model options: (modelId, label, badge)
+            // Model options: (modelId, label, badge) — Free Tier optimized (2026-12-21)
             val modelOptions = listOf(
-                Triple("gemini-2.5-flash-lite", "2.5 Flash Lite", "FAST"),
-                Triple("gemini-2.5-flash",      "2.5 Flash",      "SMART"),
-                Triple("gemini-2.5-pro",        "2.5 Pro",        "BEST"),
+                Triple("gemini-3.5-flash-lite", "3.5 Flash Lite", "500/วัน FAST"),
+                Triple("gemma-4-31b-it",        "Gemma 4 31B",    "14.4K/วัน FREE"),
+                Triple("gemini-4-hydrogen",     "4 Hydrogen",     "20/วัน SMART"),
             )
 
             // Warn if current model is deprecated

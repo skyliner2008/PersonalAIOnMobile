@@ -1,5 +1,6 @@
 package com.skyliner2008.jarvis.tools.trading
 
+import com.skyliner2008.jarvis.PlatformLock
 import com.skyliner2008.jarvis.automation.IndicatorAlertProvider
 import com.skyliner2008.jarvis.automation.wake.AnticipationEngine
 import com.skyliner2008.jarvis.automation.wake.WakeLearningStore
@@ -28,15 +29,20 @@ object OhlcvMaintenance {
     private const val KEY_LAST_RUN = "ohlcv.maintenance.last_run"
 
     private val lastTouch = mutableMapOf<String, Long>()
+    private val lastTouchLock = PlatformLock()
 
     /** บันทึกเวลาที่ซีรีส์ถูกอ่าน (เขียน DB อย่างมากชั่วโมงละครั้งต่อซีรีส์) */
     fun touch(symbol: String, interval: String, source: String, nowMs: Long = Clock.System.now().toEpochMilliseconds()) {
         val key = "$symbol|$interval|$source"
-        kotlin.synchronized(lastTouch) {
+        val skip = lastTouchLock.withLock {
             val prev = lastTouch[key]
-            if (prev != null && nowMs - prev < TOUCH_THROTTLE_MS) return
-            lastTouch[key] = nowMs
+            if (prev != null && nowMs - prev < TOUCH_THROTTLE_MS) true
+            else {
+                lastTouch[key] = nowMs
+                false
+            }
         }
+        if (skip) return
         val db = JarvisDatabaseHolder.database ?: return
         runCatching { db.jarvisDatabaseQueries.touchTvSeries(symbol, interval, source, nowMs) }
     }

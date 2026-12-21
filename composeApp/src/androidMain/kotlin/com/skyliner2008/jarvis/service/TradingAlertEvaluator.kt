@@ -245,13 +245,14 @@ internal class TradingAlertEvaluator(
             }
         }
         val userModel = setting("model_name").ifBlank { com.skyliner2008.jarvis.data.ModelConfig.getBestActiveModel() }
-        // background work stays on the two 500-a-day chat models (ModelConfig.CHAT_MODELS), the user's own first when it
-        // is one of them. It used to reach the 20-a-day models: fallbackModelsOverride = emptyList() made
-        // generateResponse fall back to the whole chain inside each attempt.
-        val pair = com.skyliner2008.jarvis.data.ModelConfig.CHAT_MODELS
-        val home = userModel.takeIf { it in pair } ?: pair.first()
-        val head = alertFallback?.takeIf { it.second > System.currentTimeMillis() }?.first?.takeIf { it in pair } ?: home
-        val models = (listOf(head) + pair).distinct()
+        // background work uses the two 500-RPD Flash-Lite models (250K TPM), then spills over to
+        // Gemma 4 (14,400 RPD × 2 = 28,800 RPD on Free Tier) — never burning the 20-RPD frontier models.
+        val primaryPool = com.skyliner2008.jarvis.data.ModelConfig.CHAT_MODELS
+        val spilloverPool = com.skyliner2008.jarvis.data.ModelConfig.GEMMA_FREE_MODELS
+        val allBgModels = primaryPool + spilloverPool
+        val home = userModel.takeIf { it in primaryPool } ?: primaryPool.first()
+        val head = alertFallback?.takeIf { it.second > System.currentTimeMillis() }?.first?.takeIf { it in allBgModels } ?: home
+        val models = (listOf(head) + allBgModels).distinct()
         logDebug("AutomationService", "🧠 AI summary start — chain=${models.joinToString(" → ")} keys=${keys.size}")
         for (m in models) {
             val t0 = System.currentTimeMillis()

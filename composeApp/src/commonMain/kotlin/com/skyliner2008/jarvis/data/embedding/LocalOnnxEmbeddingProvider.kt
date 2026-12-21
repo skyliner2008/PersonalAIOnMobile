@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.data.embedding
 
+import kotlin.concurrent.Volatile
+
 import com.skyliner2008.jarvis.logError
 import kotlinx.coroutines.CancellationException
 

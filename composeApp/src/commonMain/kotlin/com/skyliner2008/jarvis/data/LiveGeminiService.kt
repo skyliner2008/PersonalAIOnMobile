@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.data
 
+import com.skyliner2008.jarvis.PlatformLock
+import com.skyliner2008.jarvis.currentTimeMillis
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.logError
 import com.skyliner2008.jarvis.tools.GeminiTool
@@ -132,7 +134,7 @@ data class LiveSystemInstruction(
 @Serializable
 data class LiveGenerationConfig(
     @SerialName("response_modalities") val responseModalities: List<String>? = null,
-    /** โหมดแปลภาษาเท่านั้น (gemini-3.5-live-translate-preview) */
+    /** โหมดแปลภาษาเท่านั้น (gemini-4-live-translate / fallback gemini-3.5-live-translate-preview) */
     @SerialName("translationConfig") val translationConfig: LiveTranslationConfig? = null,
     @SerialName("speech_config") val speechConfig: LiveSpeechConfig? = null,
     @SerialName("thinking_config") val thinkingConfig: LiveThinkingConfig? = null
@@ -291,8 +293,12 @@ data class LiveServerContent(
      * the voice would have played out, so a long answer can sit 10 s+ with nothing more to come.
      */
     @SerialName("generationComplete") val generationComplete: Boolean? = null,
+    /** Gemini 4 Live background reasoning lifecycle: "IN_PROGRESS" | "IDLE" */
+    @SerialName("interactionStatus") val interactionStatus: String? = null,
     val interrupted: Boolean? = null,
     @SerialName("inputTranscription") val inputTranscription: LiveTranscription? = null,
+    /** Gemini Transcribe Live 1 interim hypothesis stream */
+    @SerialName("interimInputTranscription") val interimInputTranscription: LiveTranscription? = null,
     @SerialName("outputTranscription") val outputTranscription: LiveTranscription? = null
 )
 
@@ -432,7 +438,7 @@ class LiveGeminiService(
     // Do not send the first realtime PCM frame in the same scheduling slice as setupComplete.
     // Dropping a few hundred ms is preferable to sending an out-of-phase frame that can close
     // the Live session with NOT_CONSISTENT / INVALID_ARGUMENT.
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var realtimeInputReadyAtMs: Long = 0L
     private val realtimeInputReadyGraceMs: Long = 250L
     /** เสียงที่ Live ส่งมา: PCM 24 kHz 16-bit mono (เท่ากับที่ VoiceController ใช้คำนวณความยาว chunk) */
@@ -448,20 +454,20 @@ class LiveGeminiService(
     private var liveModelIndex: Int = 0
     private val triedLiveCredentials = mutableSetOf<String>()
     // ฟิลด์ด้านล่างถูกอ่าน/เขียนจากหลาย coroutine (WS reader, mic sender, tool bridge) — ต้อง @Volatile
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var webSocketSession: DefaultWebSocketSession? = null
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var isSetupComplete = false
 
     /** true เมื่อผู้ใช้กดหยุดเอง — แยกจาก server-initiated close (GoAway/session timeout) ที่ต้อง reconnect */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var userRequestedDisconnect = false
     /** session รอบปัจจุบันเคย READY แล้วหรือไม่ — ใช้ reset retry counter เมื่อ server ปิด session ที่เคยใช้งานได้ */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var sessionWasReady = false
 
     /** เพิ่มทุกครั้งที่เรียก connectAndListen — loop เก่าที่ยังปิดตัวไม่เสร็จต้องไม่ทับสถานะของ loop ใหม่ */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var connectCallId: Long = 0L
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -471,17 +477,17 @@ class LiveGeminiService(
 
     // คลังความจำระยะสั้น: เก็บประโยคสุดท้ายที่ผู้ใช้พูด เพื่อใช้เตือนสมาธิ AI ตอนเปิดเครื่องมือ
     /** ประโยคของผู้ใช้ใน turn ล่าสุด (รวมทุกชิ้นของ transcription แล้ว) — guard ต่างๆ ใช้ตัดสินคำขอ */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var lastUserText: String = ""
     /** เพิ่มขึ้นทุกครั้งที่ผู้ใช้เริ่มพูด turn ใหม่ — ใช้นับ tool call ต่อ turn */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var userTurnSerial: Int = 0
         private set
     /**
      * โมเดลกำลังตอบคำทักทายเปิดเซสชันของระบบ และผู้ใช้ยังไม่ได้พูดอะไรใน session นี้ — tool call ตอนนี้ไม่มีใครขอ
      * ([LiveProtocol.GREETING_TURN_TOOL_NOTE]; logcat 2026-10-01 16:51) · จริงตั้งแต่ส่งคำทักทาย จนผู้ใช้พูดหรือเทิร์นนั้นจบ
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var inGreetingTurn: Boolean = false
         private set
     private var inGreetingStartedAtMs: Long = 0L
@@ -504,7 +510,7 @@ class LiveGeminiService(
     val userTurnFinalFlow: Flow<String> = _userTurnFinalFlow.asSharedFlow()
 
     /** เวลาที่ผู้ใช้พูดจบ turn ล่าสุด — ใช้วัด latency ก่อนเสียงแรกของ model (ข้อมูลสำหรับปรับ thinking level) */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var userTurnFinalAtMs: Long = 0L
 
     /**
@@ -512,26 +518,27 @@ class LiveGeminiService(
      * เดิมวัด latency จาก userTurnFinalAtMs ซึ่งตั้งตอน model เริ่มตอบ จึงได้ 0ms บ้าง
      * และถ้า session ก่อนหน้าค้างค่าไว้จะได้เลขเพี้ยนหลักหมื่น ms (log 2026-09-16: 67258ms)
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastUserSpeechAtMs: Long = 0L
 
     /** log handle ของ session resumption แบบมีคาบ — server ส่งทุก 1-2 วิ ทำให้ logcat ท่วม */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastResumptionLogAtMs: Long = 0L
 
     private suspend fun finalizeUserTurn() {
         if (userTurnFinalized) return
         userTurnFinalized = true
-        userTurnFinalAtMs = System.currentTimeMillis()
+        userTurnFinalAtMs = currentTimeMillis()
         val text = pendingUserTurnText?.trim().orEmpty()
         if (text.isNotBlank()) {
-            synchronized(pendingAnswers) { pendingAnswers.onUserTurn(text) }
+            pendingAnswersLock.withLock { pendingAnswers.onUserTurn(text) }
             _userTurnFinalFlow.emit(text)
         }
     }
 
     /** คำถามที่ถูกตัดเพราะผู้ใช้ถามเรื่องอื่นต่อ — ตอบต่อทีละข้อหลังตอบข้อปัจจุบันเสร็จ (ดู PendingAnswerQueue) */
     private val pendingAnswers = PendingAnswerQueue()
+    private val pendingAnswersLock = PlatformLock()
     /** จำนวน tool call ในเทิร์นปัจจุบัน — เทิร์นที่ถูกตัดโดยไม่มี tool call และไม่มีคำตอบ = คำถามหาย */
     private var toolCallsThisTurn = 0
     /**
@@ -539,10 +546,11 @@ class LiveGeminiService(
      * server ทิ้งคำตอบทั้งเทิร์น ผลที่ส่งไปแล้วจึงหายเงียบ (logcat 2026-09-24 01:34, 01:36)
      */
     private val toolResultsThisTurn = mutableListOf<Triple<String, String, String>>()
+    private val toolResultsThisTurnLock = PlatformLock()
     /** AI เปล่งเสียงในเทิร์นนี้แล้วหรือยัง — ตอน interrupted ตัวนับเสียงถูกรีเซ็ต จึงต้องจำแยก (กันตอบซ้ำข้อที่พูดไปแล้ว) */
     private var modelSpokeThisTurn = false
     /** เวลาล่าสุดที่มีการพูด/ตอบ/เรียก tool — ส่งข้อค้างเฉพาะตอนเงียบจริง (ไม่พูดทับผู้ใช้หรือคำตอบที่กำลังมา) */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastConversationActivityAtMs = 0L
 
     /**
@@ -551,39 +559,39 @@ class LiveGeminiService(
      */
     fun reportSnapshot(): List<PendingAnswerQueue.View> {
         val telling = reportAwaitingDelivery
-        val waiting = synchronized(pendingAnswers) { pendingAnswers.snapshot() }
+        val waiting = pendingAnswersLock.withLock { pendingAnswers.snapshot() }
         return listOfNotNull(telling?.let { PendingAnswerQueue.View(it.toolName, it.question, true, it.addedAtMs, it.key) }) +
             waiting.map { PendingAnswerQueue.View(it.toolName, it.question, false, it.addedAtMs, it.key) }
     }
 
     /** tool ที่ server ยกเลิกเพราะผู้ใช้ถามเรื่องอื่นต่อ — เก็บผลไว้ตอบทีหลัง (เรียกจาก LiveToolBridge) */
     fun enqueuePendingToolResult(question: String, toolName: String, result: String, key: String? = null) {
-        synchronized(pendingAnswers) { pendingAnswers.addToolResult(question, toolName, result, System.currentTimeMillis(), key) }
+        pendingAnswersLock.withLock { pendingAnswers.addToolResult(question, toolName, result, currentTimeMillis(), key) }
         _resultsDeferred.tryEmit(toolName to PendingAnswerQueue.subject(result).orEmpty())
         logDebug("LiveGemini", "📥 เก็บผล $toolName ของคำถามที่ถูกขัดไว้ตอบทีหลัง: \"${question.take(60)}\" (คิว ${pendingAnswers.size})")
         schedulePendingAnswer()
     }
 
     /** เสียงพูดจากไมค์ในเครื่อง (จาก VoiceController) — มาก่อน transcript/interrupted ของ server 2–3 วิ */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastLocalVoiceAtMs = 0L
-    fun noteLocalUserVoice() { lastLocalVoiceAtMs = System.currentTimeMillis() }
+    fun noteLocalUserVoice() { lastLocalVoiceAtMs = currentTimeMillis() }
 
     // ─── A session that does not hear (logcat 2026-10-03 08:39–08:41: the phone heard six utterances, the mic at
     //     3–21 %, the app sent every audio chunk, the server sent no transcript and no answer; at 08:43:52 it closed
     //     another session with INTERNAL_ERROR) ───
     /** the server showed it heard the user: a transcript of their words or a barge-in */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastServerHeardAtMs = 0L
     /** reset by the server's transcript (the socket's reader), counted by the utterance checks */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var deafStrikes = 0
     private var lastDeafReconnectAtMs = 0L
     /** the app dropped a deaf session's socket itself (its close was not answered): the connect loop reconnects */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var deafReconnectPending = false
     /** the deaf session being closed: a resumption handle it sends now is not kept (the app wants a fresh session) */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var deafSessionClosing: DefaultWebSocketSession? = null
     private val _deafUtterances = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     /** the phone heard the user and the server did not — how many times in a row (Avatar mode says so on the robot) */
@@ -609,12 +617,12 @@ class LiveGeminiService(
                 return@launch
             }
             // the AI is talking, a reply or a tool is under way: not a deaf session
-            if (localOutputActive || modelTurnOpen || synchronized(inFlightToolCalls) { inFlightToolCalls.isNotEmpty() }) return@launch
+            if (localOutputActive || modelTurnOpen || inFlightToolCallsLock.withLock { inFlightToolCalls.isNotEmpty() }) return@launch
             deafStrikes++
             logDebug("LiveGemini", "🙉 ผู้ใช้พูด ${endMs - startMs}ms แต่ server ไม่ได้ยิน (ไม่มี transcript ใน ${DEAF_CHECK_MS}ms) — ครั้งที่ $deafStrikes ติดกัน")
             _deafUtterances.tryEmit(deafStrikes)
             if (deafStrikes < DEAF_STRIKES_TO_RECONNECT) return@launch
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             if (now - lastDeafReconnectAtMs < DEAF_RECONNECT_EVERY_MS) {
                 if (deafStrikes == DEAF_STRIKES_TO_RECONNECT) {
                     logDebug("LiveGemini", "🙉 ยังไม่ได้ยินหลังเปิด session ใหม่แล้ว — ไม่เปิดซ้ำ (บอกผู้ใช้ให้ตรวจเน็ต/เปิด Live ใหม่ภายหลัง)")
@@ -647,46 +655,47 @@ class LiveGeminiService(
      * เครื่องกำลังเล่นเสียงออกลำโพง (เสียง AI ที่ยังเล่นค้าง หรือ TTS สำรองของเทิร์นที่ไม่มีเสียง)
      * server จบเทิร์นก่อนเสียงเล่นจบนานมาก — ส่งข้อค้างตอนนี้ = เสียงซ้อน 2 แบบ (logcat 2026-09-24 02:07:15 TTS + Live)
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var localOutputActive = false
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var localOutputEndedAtMs = 0L
     fun setLocalOutputActive(active: Boolean) {
-        if (localOutputActive && !active) localOutputEndedAtMs = System.currentTimeMillis()
+        if (localOutputActive && !active) localOutputEndedAtMs = currentTimeMillis()
         localOutputActive = active
     }
 
     /** เวลาที่โมเดลส่งเสียง/ข้อความล่าสุด และจบเทิร์นล่าสุด — ใช้จับโมเดลเงียบค้างหลังผล tool */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastModelOutputAtMs = 0L
     /** เวลาที่เสียงโมเดลมาถึงล่าสุด — โมเดลพูดหลังได้ผล tool แล้วหรือยัง (DuplicateCallGuard) */
     val lastModelSpeechAtMs: Long get() = lastModelOutputAtMs
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastTurnCompleteAtMs = 0L
 
     /** tool call ที่ยังไม่ได้ส่งผลกลับ (id → เวลาเริ่ม) — ระหว่างนี้ห้ามส่งข้อความแทรก; ค้างเกิน 30 วิถือว่าหลุด */
     private val inFlightToolCalls = mutableMapOf<String, Long>()
+    private val inFlightToolCallsLock = PlatformLock()
 
     private var pendingFlushJob: kotlinx.coroutines.Job? = null
 
     /** รายงานที่ส่งไปแล้ว รอยืนยันว่า AI พูดจริง (ไม่ถูกคำถามใหม่กลืน) */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var reportAwaitingDelivery: PendingAnswerQueue.Item? = null
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var reportSentAtMs = 0L
     /** เวลาที่ transcript ของผู้ใช้มาถึงล่าสุด — มีคำพูดหลังส่งรายงาน = รายงานอาจถูกกลืน */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastUserTranscriptAtMs = 0L
     /**
      * มีสิ่งที่โมเดลต้องตอบ (ผู้ใช้พูด, tool call/ผล tool, ข้อความที่แอปส่ง) และโมเดลยังไม่จบเทิร์น — ระหว่างนี้โมเดลอาจกำลังคิด
      * (เสียงแรกมาหลังผล tool ได้หลายวินาที) ดู [LiveProtocol.modelMayStillAnswer]
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var modelTurnOpen = false
     /** เทิร์นที่ถูกตัด: ผู้ใช้ได้ยินเสียงของมันไปกี่ ms */
     private var voiceHeardBeforeCutMs = 0L
     /** ผู้ใช้ (หรือเสียงแทรก) ตัดเทิร์นของ AI ล่าสุดเมื่อไร — ภายใน 15 วิ = กำลังถามรัว ([LiveProtocol.localQuietNeededMs]) */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var lastUserCutAtMs = 0L
     /** รายงานที่รอดูเทิร์นถัดไป ([LiveProtocol.ReportOutcome.WAIT]) เริ่มรอตอนไหน — 0 = ไม่ได้รอ */
     private var reportWaitedSinceMs = 0L
@@ -718,14 +727,14 @@ class LiveGeminiService(
         val userSpokeOver = lastUserTranscriptAtMs > maxOf(reportSentAtMs, reportWaitedSinceMs)
         val outcome = LiveProtocol.reportOutcome(reached, userSpokeOver, usersTurnCut, waited = reportWaitedSinceMs > 0L)
         if (outcome == LiveProtocol.ReportOutcome.WAIT) {
-            reportWaitedSinceMs = System.currentTimeMillis()
+            reportWaitedSinceMs = currentTimeMillis()
             logDebug("LiveGemini", "⏸️ รายงาน \"${item.question.take(40)}\": เทิร์นนี้เป็นคำถามใหม่ของผู้ใช้ที่ถูกตัด — รอดูว่า AI เล่าเทิร์นถัดไปไหม")
             return
         }
         reportAwaitingDelivery = null
         reportWaitedSinceMs = 0L
         if (outcome == LiveProtocol.ReportOutcome.TOLD) return
-        val requeued = synchronized(pendingAnswers) { pendingAnswers.requeueFront(item) }
+        val requeued = pendingAnswersLock.withLock { pendingAnswers.requeueFront(item) }
         logDebug("LiveGemini", "↩️ รายงาน \"${item.question.take(40)}\" ถูกกลืน (ผู้ใช้พูดทับ=$userSpokeOver, ถึงผู้ใช้=$reached) — " +
             if (requeued) "ส่งใหม่หลังตอบข้อใหม่ (ครั้งที่ ${item.attempts + 2})" else "เลิกส่ง (ครบ ${PendingAnswerQueue.MAX_ATTEMPTS} ครั้ง)")
     }
@@ -746,7 +755,7 @@ class LiveGeminiService(
             (localQuietMs >= LiveProtocol.localQuietNeededMs(now - lastUserCutAtMs) || serverQuietMs >= 6_000) &&
             !LiveProtocol.modelMayStillAnswer(modelTurnOpen, serverQuietMs) &&
             pendingUserTurnText == null && pendingModelTurnText == null && pendingModelTextParts == null &&
-            synchronized(inFlightToolCalls) { inFlightToolCalls.values.none { now - it < 30_000L } }
+            inFlightToolCallsLock.withLock { inFlightToolCalls.values.none { now - it < 30_000L } }
     }
 
     /**
@@ -758,7 +767,7 @@ class LiveGeminiService(
     private fun nudgeIfUnanswered(sentAtMs: Long) {
         scope.launch {
             delay(REPORT_ANSWER_WAIT_MS)
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             // มีอะไรเกิดขึ้นหลังส่ง (โมเดลพูด/เรียก tool, ผู้ใช้พูด, ส่งข้อใหม่) — ไม่ต้องดัน
             if (reportSentAtMs != sentAtMs || lastConversationActivityAtMs != sentAtMs || !isSetupComplete) return@launch
             if (now - lastLocalVoiceAtMs < 2_500) return@launch
@@ -770,25 +779,25 @@ class LiveGeminiService(
 
     /** ส่งข้อค้างข้อถัดไปเมื่อเงียบจริง (รอได้ถึง 60 วิ) — ข้อที่เหลือส่งต่อหลังโมเดลตอบข้อนี้จบ */
     private fun schedulePendingAnswer() {
-        if (synchronized(pendingAnswers) { pendingAnswers.isEmpty() }) return
+        if (pendingAnswersLock.withLock { pendingAnswers.isEmpty() }) return
         if (pendingFlushJob?.isActive == true) return
         pendingFlushJob = scope.launch {
-            val deadline = System.currentTimeMillis() + 60_000L
-            while (System.currentTimeMillis() < deadline) {
+            val deadline = currentTimeMillis() + 60_000L
+            while (currentTimeMillis() < deadline) {
                 delay(250)
-                if (synchronized(pendingAnswers) { pendingAnswers.isEmpty() }) return@launch
-                val now = System.currentTimeMillis()
+                if (pendingAnswersLock.withLock { pendingAnswers.isEmpty() }) return@launch
+                val now = currentTimeMillis()
                 if (!isConversationIdle(now)) continue
                 // รายงานที่รอดูเทิร์นถัดไปแล้วไม่มีเทิร์นมา = ยังไม่ได้เล่า → เล่าก่อน
                 reportAwaitingDelivery?.let { waiting ->
                     reportAwaitingDelivery = null
                     reportWaitedSinceMs = 0L
-                    synchronized(pendingAnswers) { pendingAnswers.requeueFront(waiting) }
+                    pendingAnswersLock.withLock { pendingAnswers.requeueFront(waiting) }
                 }
-                synchronized(pendingAnswers) { pendingAnswers.expire(now) }.forEach {
+                pendingAnswersLock.withLock { pendingAnswers.expire(now) }.forEach {
                     logDebug("LiveGemini", "⌛ ข้อค้าง \"${it.question.take(40)}\" (tool=${it.toolName ?: "-"}) ค้างเกิน 5 นาที — ไม่ได้ตอบ")
                 }
-                val item = synchronized(pendingAnswers) { pendingAnswers.next(now) } ?: return@launch
+                val item = pendingAnswersLock.withLock { pendingAnswers.next(now) } ?: return@launch
                 reportAwaitingDelivery = item
                 reportSentAtMs = now
                 logDebug("LiveGemini", "📤 ตอบคำถามที่ค้าง: \"${item.question.take(60)}\" (tool=${item.toolName ?: "-"}, เหลือ ${pendingAnswers.size}, " +
@@ -806,19 +815,20 @@ class LiveGeminiService(
 
     /** turn ล่าสุดของ session นี้ — ใช้เป็นบริบทตอน reconnect ที่ไม่มี resumption handle */
     private val recentTurns = ArrayDeque<Pair<String, String>>()
+    private val recentTurnsLock = PlatformLock()
     private val maxRecentTurns = 12
 
     private fun rememberTurn(role: String, text: String?) {
         val clean = text?.trim().orEmpty()
         if (clean.isBlank()) return
-        synchronized(recentTurns) {
+        recentTurnsLock.withLock {
             recentTurns.addLast(role to clean.take(600))
             while (recentTurns.size > maxRecentTurns) recentTurns.removeFirst()
         }
     }
 
     /** ข้อความที่จะส่งให้ model พูดทันทีหลัง session READY (เช่นทักยืนยันเสียงใหม่หลังเปลี่ยนเสียง). */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var pendingGreetingOnReady: String? = null
 
     /** session พร้อมรับ realtime input จริง (setupComplete แล้วและ socket ยังเปิด) */
@@ -830,7 +840,7 @@ class LiveGeminiService(
 
     // Monotonically increasing WebSocket lifecycle id. A READY coroutine must never send
     // through a newer socket after the socket that produced READY has been replaced.
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var liveSessionGeneration: Long = 0L
     private var greetingSentForReady: Boolean = false
 
@@ -841,7 +851,7 @@ class LiveGeminiService(
      * เพิ่มทุกครั้งที่ generation ถูกขัดจังหวะ — chunk ที่ค้างใน buffer ด้วย epoch เก่าต้องถูกทิ้ง
      * (เดิม stopPlaying() ล้างแค่ AudioTrack แต่ chunk ใน SharedFlow ยังถูกเขียนลงลำโพงต่อ)
      */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var audioEpoch: Long = 0L
         private set
 
@@ -859,7 +869,7 @@ class LiveGeminiService(
     val speechMarks: Flow<LiveSpeechMark> = _speechMarks.asSharedFlow()
 
     /** ms ต่อหน่วยเสียงพูด ([LiveProtocol.speechUnits]) — วัดจากคำตอบยาวที่พูดจบใน session นี้ */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var msPerSpeechUnit = LiveProtocol.DEFAULT_MS_PER_SPEECH_UNIT
     /** เวลาที่ข้อความแรกของคำตอบนี้มาถึง — เป็นจุดเริ่มแทนถ้าเสียงยังไม่มา */
     private var turnTextStartAtMs = 0L
@@ -930,14 +940,14 @@ class LiveGeminiService(
     // เสียงไมค์ก่อน setupComplete ถูกทิ้งโดยตั้งใจ: การ burst-flush เสียงเก่าหลัง READY เคยทำให้ session
     // ปิดด้วย NOT_CONSISTENT (เดิมเก็บ ring buffer 400 chunk แต่สุดท้ายก็ clear ทิ้งตอน READY อยู่ดี)
     // UI ต้องบอกผู้ใช้ให้รอ AI ทักก่อนพูด — ไม่ใช่บอกว่าเสียงถูกเก็บไว้
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var droppedPreReadyChunks = 0
     private var sentAudioChunks: Long = 0L
 
     // Live API session resumption: keeps the conversation alive across periodic WebSocket resets.
     // ต้องส่ง sessionResumption ใน setup ตั้งแต่ครั้งแรก server ถึงจะส่ง SessionResumptionUpdate มา
     // (เดิมส่ง null ครั้งแรก → ไม่เคยได้ handle → บริบทหายทุก GoAway)
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     private var sessionResumptionHandle: String? = null
     /** ปิดตัวเองถ้า server ปฏิเสธ setup ที่มี sessionResumption (self-healing — เคยเจอ NOT_CONSISTENT กับ 3.1) */
     private var sessionResumptionEnabled = true
@@ -986,6 +996,10 @@ class LiveGeminiService(
 
     private fun supportsThinkingLevel(model: String): Boolean {
         val clean = model.removePrefix("models/")
+        // gemini-4-live: omitting thinking_level runs Fast Default Mode (>3x faster TTFA, standard turnComplete,
+        // compatible with both BLOCKING and NON_BLOCKING tool declarations). Sending low/medium/high switches to
+        // background-reasoning mode which rejects non-NON_BLOCKING tools.
+        if (clean.startsWith("gemini-4")) return false
         return clean.startsWith("gemini-3") && !thinkingUnsupportedModels.contains(clean)
     }
 
@@ -993,6 +1007,7 @@ class LiveGeminiService(
         apiKey = newApiKey
         configuredLiveModelName = newModelName.removePrefix("models/")
         liveModelName = configuredLiveModelName
+        LiveWorker.activeVoiceModel = configuredLiveModelName
         selectedVoiceName = voiceName
         if (liveApiKeys.isEmpty() || !liveApiKeys.contains(newApiKey)) {
             liveApiKeys = listOf(newApiKey).filter { it.isNotBlank() } + liveApiKeys.filter { it != newApiKey }
@@ -1130,10 +1145,10 @@ class LiveGeminiService(
         muteRestOfTurn = false
         mutedAudioBytes = 0
         turnAudioStartAtMs = 0L
-        synchronized(recentTurns) { recentTurns.clear() }
-        synchronized(pendingAnswers) { pendingAnswers.clear() }
-        synchronized(toolResultsThisTurn) { toolResultsThisTurn.clear() }
-        synchronized(inFlightToolCalls) { inFlightToolCalls.clear() }
+        recentTurnsLock.withLock { recentTurns.clear() }
+        pendingAnswersLock.withLock { pendingAnswers.clear() }
+        toolResultsThisTurnLock.withLock { toolResultsThisTurn.clear() }
+        inFlightToolCallsLock.withLock { inFlightToolCalls.clear() }
         pendingFlushJob?.cancel()
         reportAwaitingDelivery = null
         toolCallsThisTurn = 0
@@ -1175,7 +1190,7 @@ class LiveGeminiService(
             }
 
             logDebug("LiveGemini", "Connecting to Live API with model: $liveModelName (attempt ${attempt + 1})")
-            connectionStartedAtMs = System.currentTimeMillis()
+            connectionStartedAtMs = currentTimeMillis()
 
             var terminalCloseReason: String? = null
             var timedOutWaitingForSetup = false
@@ -1187,7 +1202,7 @@ class LiveGeminiService(
             val sentThinkingConfig = supportsThinkingLevel(liveModelName)
             // reconnect ที่ไม่มี handle (server ไม่ได้ส่งมา หรือ resumption ถูกปิด) → ใส่ turn ล่าสุดของ session นี้เป็นบริบทแทน
             val effectiveHistory = if (attempt > 0 && resumeHandle == null) {
-                LiveProtocol.buildReconnectHistory(historyContext, synchronized(recentTurns) { recentTurns.toList() })
+                LiveProtocol.buildReconnectHistory(historyContext, recentTurnsLock.withLock { recentTurns.toList() })
             } else historyContext
             try {
                 client.webSocket(url) {
@@ -1513,7 +1528,7 @@ class LiveGeminiService(
             msg.sessionResumptionUpdate?.let { update ->
                 if (update.resumable == true && !update.newHandle.isNullOrBlank() && webSocketSession !== deafSessionClosing) {
                     sessionResumptionHandle = update.newHandle
-                    val nowMs = System.currentTimeMillis()
+                    val nowMs = currentTimeMillis()
                     if (nowMs - lastResumptionLogAtMs >= resumptionLogIntervalMs) {
                         lastResumptionLogAtMs = nowMs
                         logDebug("LiveGemini", "♻️ Session resumption handle updated")
@@ -1533,7 +1548,7 @@ class LiveGeminiService(
 
             msg.setupComplete?.let {
                 val readyLatencyMs = if (connectionStartedAtMs > 0L) {
-                    System.currentTimeMillis() - connectionStartedAtMs
+                    currentTimeMillis() - connectionStartedAtMs
                 } else 0L
                 logDebug("LiveGemini", "✅ Live session READY model=$liveModelName voice=${selectedVoiceName.ifBlank { "Aoede" }} (${readyLatencyMs}ms, resumption=${if (sessionResumptionEnabled) "on" else "off"})")
                 isSetupComplete = true
@@ -1544,7 +1559,7 @@ class LiveGeminiService(
                 // accepting realtime PCM from the microphone. This prevents a cross-coroutine
                 // race where the first audio frame is emitted in the same scheduler slice as
                 // the setup acknowledgement and the server closes with NOT_CONSISTENT.
-                realtimeInputReadyAtMs = System.currentTimeMillis() + realtimeInputReadyGraceMs
+                realtimeInputReadyAtMs = currentTimeMillis() + realtimeInputReadyGraceMs
                 _connectionState.value = ConnectionState.Connected
                 if (droppedPreReadyChunks > 0) {
                     logDebug("LiveGemini", "🧹 Dropped $droppedPreReadyChunks pre-READY mic chunks — starting with fresh realtime PCM")
@@ -1556,7 +1571,7 @@ class LiveGeminiService(
                     val readyGeneration = liveSessionGeneration
                     pendingGreetingOnReady?.takeIf { it.isNotBlank() }?.let { greeting ->
                         scope.launch {
-                            val waitMs = realtimeInputReadyAtMs - System.currentTimeMillis()
+                            val waitMs = realtimeInputReadyAtMs - currentTimeMillis()
                             if (waitMs > 0) delay(waitMs)
 
                             val sameSession = liveSessionGeneration == readyGeneration
@@ -1570,7 +1585,7 @@ class LiveGeminiService(
                             pendingGreetingOnReady = null
                             logDebug("LiveGemini", "🗣️ LIVE_READY — sending one-time session greeting")
                             inGreetingTurn = true
-                            inGreetingStartedAtMs = System.currentTimeMillis()
+                            inGreetingStartedAtMs = currentTimeMillis()
                             sendRealtimeText(LiveProtocol.sessionOpenerPrompt(greeting))
                         }
                     }
@@ -1580,8 +1595,8 @@ class LiveGeminiService(
 
             msg.toolCallCancellation?.ids?.takeIf { it.isNotEmpty() }?.let { ids ->
                 logDebug("LiveGemini", "🚫 Tool call cancelled by server: $ids")
-                synchronized(inFlightToolCalls) { ids.forEach { inFlightToolCalls.remove(it) } }
-                lastConversationActivityAtMs = System.currentTimeMillis()
+                inFlightToolCallsLock.withLock { ids.forEach { inFlightToolCalls.remove(it) } }
+                lastConversationActivityAtMs = currentTimeMillis()
                 _toolCallCancellationFlow.emit(ids)
             }
 
@@ -1594,8 +1609,8 @@ class LiveGeminiService(
                 muteRestOfTurn = trailing
                 toolCallsThisTurn += calls.size
                 modelTurnOpen = true
-                lastConversationActivityAtMs = System.currentTimeMillis()
-                synchronized(inFlightToolCalls) { calls.forEach { c -> c.id?.let { inFlightToolCalls[it] = lastConversationActivityAtMs } } }
+                lastConversationActivityAtMs = currentTimeMillis()
+                inFlightToolCallsLock.withLock { calls.forEach { c -> c.id?.let { inFlightToolCalls[it] = lastConversationActivityAtMs } } }
                 val generation = liveSessionGeneration
                 calls.forEach { call ->
                     val event = LiveToolCallEvent(
@@ -1622,7 +1637,7 @@ class LiveGeminiService(
                     audioEpoch++
                     logDebug("LiveGemini", "⚡ Interrupted (VAD/user) — flushing playback queue (audioEpoch=$audioEpoch)")
                     turnWasInterrupted = true
-                    lastConversationActivityAtMs = System.currentTimeMillis()
+                    lastConversationActivityAtMs = currentTimeMillis()
                     lastServerHeardAtMs = lastConversationActivityAtMs
                     lastUserCutAtMs = lastConversationActivityAtMs
                     // ผู้ใช้ได้ยินเสียงของเทิร์นนี้ไปนานแค่ไหนก่อนถูกตัด (เสียงมาถึงเร็วกว่าเล่น จึงเอาค่าที่น้อยกว่า)
@@ -1661,16 +1676,16 @@ class LiveGeminiService(
                                 mutedAudioBytes += bytes.size
                                 return@let
                             }
-                            if (audioBytesThisTurn == 0) turnAudioStartAtMs = System.currentTimeMillis()
+                            if (audioBytesThisTurn == 0) turnAudioStartAtMs = currentTimeMillis()
                             if (audioBytesThisTurn == 0 && lastUserSpeechAtMs > 0L) {
                                 logDebug(
                                     "LiveGemini",
-                                    "⏱️ First audio ${System.currentTimeMillis() - lastUserSpeechAtMs}ms after user speech (model=$liveModelName)"
+                                    "⏱️ First audio ${currentTimeMillis() - lastUserSpeechAtMs}ms after user speech (model=$liveModelName)"
                                 )
                             }
                             audioBytesThisTurn += bytes.size
                             modelSpokeThisTurn = true
-                            lastModelOutputAtMs = System.currentTimeMillis()
+                            lastModelOutputAtMs = currentTimeMillis()
                             lastConversationActivityAtMs = lastModelOutputAtMs
                             _audioOutputFlow.emit(LiveAudioChunk(audioEpoch, bytes))
                         }
@@ -1714,7 +1729,7 @@ class LiveGeminiService(
                         lastUserText = text.trim()
                         inGreetingTurn = false
                         muteRestOfTurn = false
-                        lastUserSpeechAtMs = System.currentTimeMillis()
+                        lastUserSpeechAtMs = currentTimeMillis()
                         lastConversationActivityAtMs = lastUserSpeechAtMs
                         lastUserTranscriptAtMs = lastUserSpeechAtMs
                         lastServerHeardAtMs = lastUserSpeechAtMs
@@ -1737,7 +1752,7 @@ class LiveGeminiService(
                 content.outputTranscription?.text?.let { chunk ->
                     if (chunk.isNotBlank() && !muteRestOfTurn) {
                         finalizeUserTurn()
-                        lastConversationActivityAtMs = System.currentTimeMillis()
+                        lastConversationActivityAtMs = currentTimeMillis()
                         lastModelOutputAtMs = lastConversationActivityAtMs
                         val isFirst = pendingModelTurnText == null
                         val text = mergeTranscript(pendingModelTurnText, chunk)
@@ -1779,10 +1794,10 @@ class LiveGeminiService(
                     muteRestOfTurn = false
                     mutedAudioBytes = 0
                     turnAudioStartAtMs = 0L
-                    lastTurnCompleteAtMs = System.currentTimeMillis()
+                    lastTurnCompleteAtMs = currentTimeMillis()
                     lastConversationActivityAtMs = lastTurnCompleteAtMs
                     finalizeUserTurn()
-                    turnCompleteFlow.tryEmit(System.currentTimeMillis())
+                    turnCompleteFlow.tryEmit(currentTimeMillis())
                     val userText = pendingUserTurnText
                     // ใช้ transcription เป็นหลัก ถ้าไม่มี (model ตอบ text ล้วน) ใช้ text parts แทน
                     val modelText = pendingModelTurnText ?: pendingModelTextParts
@@ -1806,20 +1821,20 @@ class LiveGeminiService(
                     }
 
                     // ผู้ใช้พูดคำถามถัดไปทับก่อน AI ได้พูด — คำถาม/ผล tool ของเทิร์นนี้เข้าคิวตอบทีหลัง (PendingAnswerQueue)
-                    val sentResults = synchronized(toolResultsThisTurn) {
+                    val sentResults = toolResultsThisTurnLock.withLock {
                         toolResultsThisTurn.toList().also { toolResultsThisTurn.clear() }
                     }
                     // AI พูดแค่ประโยคทักทายแทนการรายงานผล หรือจบเทิร์นเงียบๆ — ผู้ใช้ยังไม่ได้ยินผล นับเหมือนยังไม่ได้ตอบ
                     // (logcat 2026-10-01 16:24–16:25 โหมดอวตาร: ได้แค่ "สวัสดีฮับบอส! …" · 2026-10-02 13:01:06: ราคาทองเงียบหาย)
                     val greetingOnly = modelText != null && !turnWasInterrupted && LiveProtocol.isSessionGreetingOnly(modelText)
                     val untold = LiveProtocol.resultsUntold(modelText, turnWasInterrupted, modelSpokeThisTurn)
-                    val queued = synchronized(pendingAnswers) {
+                    val queued = pendingAnswersLock.withLock {
                         if (untold && sentResults.isNotEmpty()) {
-                            pendingAnswers.onResultsUntold(sentResults, System.currentTimeMillis())
+                            pendingAnswers.onResultsUntold(sentResults, currentTimeMillis())
                         } else {
                             pendingAnswers.onTurnEnded(
                                 userText, turnWasInterrupted, modelSpokeThisTurn, toolCallsThisTurn, sentResults,
-                                System.currentTimeMillis(), heardMs = if (turnWasInterrupted) voiceHeardBeforeCutMs else null
+                                currentTimeMillis(), heardMs = if (turnWasInterrupted) voiceHeardBeforeCutMs else null
                             )
                         }
                     }
@@ -1839,7 +1854,7 @@ class LiveGeminiService(
                     val answered = modelText != null && !turnWasInterrupted
                     if (answered && !greetingOnly && sentResults.isNotEmpty()) {
                         // tool ที่เพิ่งตอบด้วยเสียงแล้ว — ผลค้างของ tool เดียวกันในคิวไม่ต้องตอบซ้ำ
-                        synchronized(pendingAnswers) { sentResults.forEach { pendingAnswers.onToolAnswered(it.second, it.third) } }
+                        pendingAnswersLock.withLock { sentResults.forEach { pendingAnswers.onToolAnswered(it.second, it.third) } }
                     }
                     val hadReport = reportAwaitingDelivery != null
                     // รายงานที่ส่งไปได้แค่คำทักทายกลับมา = ถูกกลืน ส่งใหม่ — แต่ถ้าเทิร์นนั้นเรียก tool แปลว่าคำถามกำลังถูกทำอยู่
@@ -1895,7 +1910,7 @@ class LiveGeminiService(
         }
 
         // ยังไม่ READY / socket ไม่ active / อยู่ในช่วง grace หลัง READY — ทิ้ง PCM (ไมค์ยังทำงาน เฟรมถัดไปส่งปกติ)
-        if (!isSetupComplete || !isSessionActive || System.currentTimeMillis() < realtimeInputReadyAtMs) {
+        if (!isSetupComplete || !isSessionActive || currentTimeMillis() < realtimeInputReadyAtMs) {
             if (!isSetupComplete) droppedPreReadyChunks++
             return
         }
@@ -1904,7 +1919,7 @@ class LiveGeminiService(
         // มิฉะนั้นเสียงไมค์ (ambient noise/ลมหายใจ) จะทำให้ VAD ของ server คิดว่าผู้ใช้กำลังพูดแทรก
         // ส่งผลให้ model ตัดเสียงพูดทิ้งและส่งกลับมาแค่ text token หรือตัด turn ทิ้ง
         if (inGreetingTurn) {
-            if (System.currentTimeMillis() - inGreetingStartedAtMs > 8_000L) {
+            if (currentTimeMillis() - inGreetingStartedAtMs > 8_000L) {
                 logDebug("LiveGemini", "⏱️ Greeting turn timeout (8s) — resuming mic streaming")
                 inGreetingTurn = false
             } else {
@@ -2001,9 +2016,9 @@ class LiveGeminiService(
      * temporary reconnect is not a reason to fire the notification/TTS fallback.
      */
     suspend fun sendRealtimeTextWhenReady(text: String, timeoutMs: Long = 30_000L): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
+        val deadline = currentTimeMillis() + timeoutMs
         var delayMs = 250L
-        while (System.currentTimeMillis() < deadline) {
+        while (currentTimeMillis() < deadline) {
             if (userRequestedDisconnect) return false
             if (sendRealtimeText(text)) return true
             delay(delayMs)
@@ -2026,7 +2041,7 @@ class LiveGeminiService(
     ): Boolean {
         if (sessionGeneration != null && sessionGeneration != liveSessionGeneration) {
             logDebug("LiveGemini", "⚠️ Tool response dropped: $toolName callId=$callId belongs to session $sessionGeneration (current=$liveSessionGeneration)")
-            synchronized(inFlightToolCalls) { inFlightToolCalls.remove(callId) }
+            inFlightToolCallsLock.withLock { inFlightToolCalls.remove(callId) }
             return false
         }
         val askedFor = toolCallQuestions.remove(callId)?.trim().orEmpty()
@@ -2046,13 +2061,13 @@ class LiveGeminiService(
             logDebug("LiveGemini", "✅ Tool response sent: $toolName callId=$callId → ${result.take(200)}")
             modelTurnOpen = true
             // จำไว้ — ถ้าเทิร์นนี้ถูกตัดก่อน AI ได้พูด ผลนี้ต้องเข้าคิวตอบทีหลัง (ส่งถึงโมเดลแล้วแต่คำตอบถูกทิ้ง)
-            synchronized(inFlightToolCalls) { inFlightToolCalls.remove(callId) }
-            lastConversationActivityAtMs = System.currentTimeMillis()
+            inFlightToolCallsLock.withLock { inFlightToolCalls.remove(callId) }
+            lastConversationActivityAtMs = currentTimeMillis()
             // ตอบรับงานที่ส่งต่อให้ลูกน้อง — ไม่ใช่ผลจริง ผลจริงมาทางคิวรายงานเมื่อลูกน้องทำเสร็จ
             // (call ในเทิร์นทักทายที่ไม่ได้รันก็ไม่ใช่ผล — ไม่ต้องรายงานทีหลัง)
             if (result.startsWith(LiveProtocol.DELEGATED_PREFIX) || result == LiveProtocol.GREETING_TURN_TOOL_NOTE) return true
             val question = askedFor.ifBlank { lastUserText.trim() }
-            synchronized(toolResultsThisTurn) { toolResultsThisTurn.add(Triple(question, toolName, result)) }
+            toolResultsThisTurnLock.withLock { toolResultsThisTurn.add(Triple(question, toolName, result)) }
             // กันค้าง: ส่งผลแล้วโมเดลเงียบ ไม่พูดและไม่จบเทิร์น (logcat 01:48: ราคาทองส่งผลแล้วเงียบจนปิด session)
             val sentAt = lastConversationActivityAtMs
             scope.launch {
@@ -2064,7 +2079,7 @@ class LiveGeminiService(
             }
         } else {
             logDebug("LiveGemini", "⚠️ Tool response NOT sent (session not ready): $toolName callId=$callId")
-            synchronized(inFlightToolCalls) { inFlightToolCalls.remove(callId) }
+            inFlightToolCallsLock.withLock { inFlightToolCalls.remove(callId) }
         }
         return sent
     }
@@ -2096,7 +2111,7 @@ class LiveGeminiService(
             if (!isSessionActive && isSetupComplete) {
                 isSetupComplete = false
             }
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             if (now - lastSendSkippedLogMs > 3000L) {
                 lastSendSkippedLogMs = now
                 logDebug("LiveGemini", "⚠️ send skipped — session ไม่พร้อม (hasSession=${session != null}, active=$isSessionActive, ready=$isSetupComplete)")

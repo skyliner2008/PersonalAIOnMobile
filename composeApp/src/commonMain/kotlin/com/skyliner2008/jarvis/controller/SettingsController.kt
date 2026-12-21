@@ -130,11 +130,23 @@ class SettingsController(
             }
         }
 
-        // Auto-migration logic: ตรวจสอบโมเดลที่เลิกใช้งาน/ติด 404 (เช่น gemini-3.1-pro)
+        // Auto-migration logic: ตรวจสอบโมเดลที่เลิกใช้งาน/ติด 404/deprecated
         val deprecatedMainModels = setOf(
+            "gemini-4-argon",
+            "gemini-3.7-flash",
+            "gemini-3.5-flash",
             "gemini-3.1-pro",
+            "gemini-3-pro-preview",
+            "gemini-2.5-pro",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-exp",
+            "gemini-2.0-flash-lite",
             "gemini-1.5-pro",
             "gemini-1.5-pro-latest",
+            "gemini-1.5-flash",
+            "gemini-1.5-flash-lite",
             "gemini-1.0-pro"
         )
         // free tier: แชทใช้ตระกูล flash-lite (500 req/วัน) เท่านั้น — ตระกูล flash มีแค่ 20 req/วัน
@@ -177,11 +189,11 @@ class SettingsController(
             }
         }
 
-        // อัปเกรดครั้งเดียวไปยังโมเดล Live รุ่นใหม่สุดของ project (2026-09-16: gemini-3.8-live)
+        // อัปเกรดครั้งเดียวไปยังโมเดล Live รุ่นใหม่สุด (2026-12-21: gemini-4-live)
         // ทำครั้งเดียวและจำไว้ใน DB — หลังจากนี้ผู้ใช้เลือกรุ่นไหนใน Settings ก็เคารพค่านั้นตลอด
-        // ถ้ารุ่นใหม่ต่อไม่ติด ระบบจะ fallback ไปรุ่นถัดใน chain เองภายใน 6 วินาที แล้ว promote ตัวที่ใช้ได้จริง
+        // ถ้ารุ่นใหม่ต่อไม่ติด ระบบจะ fallback ไปรุ่นถัดใน chain (3.8-live → 3.1-flash-live-preview → 2.5-native-audio) อัตโนมัติ
         val liveUpgradeFlag = withContext(Dispatchers.IO) {
-            database.jarvisDatabaseQueries.getSetting("live_model_upgraded_2026_09_16").executeAsOneOrNull()
+            database.jarvisDatabaseQueries.getSetting("live_model_upgraded_2026_12_21").executeAsOneOrNull()
         }
         if (liveUpgradeFlag != "true") {
             if (savedLiveModel != defaultLiveModel) {
@@ -192,9 +204,10 @@ class SettingsController(
                 }
             }
             withContext(Dispatchers.IO) {
-                database.jarvisDatabaseQueries.insertSetting("live_model_upgraded_2026_09_16", "true")
+                database.jarvisDatabaseQueries.insertSetting("live_model_upgraded_2026_12_21", "true")
             }
         }
+        com.skyliner2008.jarvis.data.LiveWorker.activeVoiceModel = savedLiveModel
 
         // Load external API keys
         val savedOpenaiKey = withContext(Dispatchers.IO) {

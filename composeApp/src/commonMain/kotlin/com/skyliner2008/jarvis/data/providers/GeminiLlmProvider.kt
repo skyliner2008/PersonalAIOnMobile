@@ -98,35 +98,66 @@ class GeminiLlmProvider(
                 }
             }.map { model ->
                 val methods = model.supportedGenerationMethods ?: emptyList()
-                val nameLC = model.name.lowercase().removePrefix("models/")
-                // ตรวจ live capability: ใช้ API field เป็นหลัก + fallback keyword
-                val isLive = methods.contains("bidiGenerateContent")
-                    || nameLC.contains("live")
-                    || nameLC.contains("native-audio")
-                    || nameLC.contains("realtime")
+                val cleanId = model.name.removePrefix("models/").trim()
+                val nameLC = cleanId.lowercase()
+                val isLive = (methods.contains("bidiGenerateContent") || com.skyliner2008.jarvis.data.ModelConfig.isLiveModel(cleanId)) &&
+                    com.skyliner2008.jarvis.data.ModelConfig.isConversationalLiveModel(cleanId)
+                val baseName = model.displayName ?: com.skyliner2008.jarvis.data.ModelConfig.displayNameFor(cleanId)
+                val quotaLabel = com.skyliner2008.jarvis.data.ModelConfig.freeTierQuotaLabel(cleanId)
                 LlmModelInfo(
-                    id = model.name.removePrefix("models/"),
-                    displayName = model.displayName ?: model.name,
+                    id = cleanId,
+                    displayName = "$baseName [$quotaLabel]",
                     contextLength = model.inputTokenLimit ?: 0,
-                    supportsFunctions = com.skyliner2008.jarvis.data.ModelConfig.supportsNativeTools(model.name),
-                    supportsVision = nameLC.contains("vision") || nameLC.contains("pro") || nameLC.contains("flash"),
+                    isFree = com.skyliner2008.jarvis.data.ModelConfig.isFreeTierModel(cleanId),
+                    supportsFunctions = com.skyliner2008.jarvis.data.ModelConfig.supportsNativeTools(cleanId),
+                    supportsVision = !com.skyliner2008.jarvis.data.ModelConfig.isGemmaModel(cleanId) &&
+                        (nameLC.contains("vision") || nameLC.contains("pro") || nameLC.contains("flash") ||
+                            nameLC.contains("hydrogen") || nameLC.contains("helium") || nameLC.contains("live")),
                     supportsLive = isLive
                 )
             }
-            
-            // Inject Preview Models ที่ /v1beta/models มักไม่คืนมา (กรองเฉพาะตัวที่ยังไม่ตาย)
-            // 2026-09-16: อิงลิสต์กลางของ ModelConfig แทนการ hardcode — โมเดล Live ที่ Google เพิ่มใหม่
-            // (เช่น 3.8 Live) จะโผล่มาจาก ListModels เองอยู่แล้ว ตรงนี้เหลือไว้เฉพาะตัวที่ API มักไม่คืนมา
-            val knownPreviews = com.skyliner2008.jarvis.data.ModelConfig.SEED_LIVE_MODELS.map { id ->
+
+            // Inject seed models ที่ /v1beta/models อาจไม่คืนมา (ทั้ง Live และ Free-Tier Chat/Gemma 4/Hydrogen)
+            val seedChatIds = com.skyliner2008.jarvis.data.ModelConfig.CHAT_MODELS +
+                com.skyliner2008.jarvis.data.ModelConfig.GEMMA_FREE_MODELS +
+                com.skyliner2008.jarvis.data.ModelConfig.REASONING_FREE_MODELS
+            val knownChatSeeds = seedChatIds.filter { !com.skyliner2008.jarvis.data.ModelConfig.isModelDead(it) }.map { id ->
+                val quotaLabel = com.skyliner2008.jarvis.data.ModelConfig.freeTierQuotaLabel(id)
                 LlmModelInfo(
                     id = id,
-                    displayName = com.skyliner2008.jarvis.data.ModelConfig.displayNameFor(id),
+                    displayName = "${com.skyliner2008.jarvis.data.ModelConfig.displayNameFor(id)} [$quotaLabel]",
+                    isFree = com.skyliner2008.jarvis.data.ModelConfig.isFreeTierModel(id),
+                    supportsFunctions = com.skyliner2008.jarvis.data.ModelConfig.supportsNativeTools(id),
+                    supportsVision = !com.skyliner2008.jarvis.data.ModelConfig.isGemmaModel(id),
+                    supportsLive = false
+                )
+            }
+            val knownLiveSeeds = com.skyliner2008.jarvis.data.ModelConfig.SEED_LIVE_MODELS.map { id ->
+                val quotaLabel = com.skyliner2008.jarvis.data.ModelConfig.freeTierQuotaLabel(id)
+                LlmModelInfo(
+                    id = id,
+                    displayName = "${com.skyliner2008.jarvis.data.ModelConfig.displayNameFor(id)} [$quotaLabel]",
+                    isFree = com.skyliner2008.jarvis.data.ModelConfig.isFreeTierModel(id),
+                    supportsFunctions = true,
                     supportsVision = true,
                     supportsLive = true
                 )
             }.filter { !com.skyliner2008.jarvis.data.ModelConfig.isModelDead(it.id) }
+
             val existingIds = mappedList.map { it.id }.toSet()
-            mappedList + knownPreviews.filter { it.id !in existingIds }
+            val merged = mappedList +
+                knownChatSeeds.filter { it.id !in existingIds } +
+                knownLiveSeeds.filter { it.id !in existingIds }
+
+            val preferredOrder = (
+                com.skyliner2008.jarvis.data.ModelConfig.getActiveGeminiModels() +
+                    com.skyliner2008.jarvis.data.ModelConfig.getLiveFallbackChain()
+                ).withIndex().associate { it.value to it.index }
+            merged.sortedWith(
+                compareBy<LlmModelInfo> { preferredOrder[it.id] ?: Int.MAX_VALUE }
+                    .thenByDescending { it.isFree }
+                    .thenBy { it.id }
+            )
         } catch (e: Exception) {
             logError("GeminiLlm", "Failed to list models: ${e.message}", e)
             emptyList()

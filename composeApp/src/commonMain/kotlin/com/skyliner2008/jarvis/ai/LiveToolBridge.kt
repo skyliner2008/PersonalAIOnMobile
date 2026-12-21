@@ -1,5 +1,8 @@
 package com.skyliner2008.jarvis.ai
 
+import com.skyliner2008.jarvis.PlatformLock
+import com.skyliner2008.jarvis.currentTimeMillis
+
 import com.skyliner2008.jarvis.data.ConversationTurn
 import com.skyliner2008.jarvis.data.DEAF_STRIKES_TO_RECONNECT
 import com.skyliner2008.jarvis.data.GeminiService
@@ -94,39 +97,43 @@ class LiveToolBridge(
      * lost the 5-dimension job to the face change the model called with it (simulation of logcat 2026-10-02 15:26).
      */
     private val jobs = mutableMapOf<String, com.skyliner2008.jarvis.avatar.AvatarLiveFeed.Job>()
+    private val jobsLock = PlatformLock()
 
     private fun jobStarted(event: LiveToolCallEvent, question: String, delegated: Boolean) {
-        synchronized(jobs) {
-            if (event.callId in jobs) return
-            jobs[event.callId] = com.skyliner2008.jarvis.avatar.AvatarLiveFeed.Job(
-                event.callId, event.name, event.args, question, delegated, cancelled = false, startedAtMs = System.currentTimeMillis()
-            )
+        val added = jobsLock.withLock {
+            if (event.callId in jobs) false
+            else {
+                jobs[event.callId] = com.skyliner2008.jarvis.avatar.AvatarLiveFeed.Job(
+                    event.callId, event.name, event.args, question, delegated, cancelled = false, startedAtMs = currentTimeMillis()
+                )
+                true
+            }
         }
-        publishJobs()
+        if (added) publishJobs()
     }
 
     private fun jobEnded(callId: String) {
         // the queue first: a job handed over has just put its result there — publishing the job's end alone left the
         // robot's list empty for a moment and the job's pill blinked out and back (simulation, rapid questions)
         com.skyliner2008.jarvis.avatar.AvatarLiveFeed.reports(liveService.reportSnapshot())
-        if (synchronized(jobs) { jobs.remove(callId) } != null) publishJobs()
+        if (jobsLock.withLock { jobs.remove(callId) } != null) publishJobs()
     }
 
     /** A quick job that ran past [QUICK_ANSWER_MS] went to the assistant: off the working card, onto the task list. */
     private fun jobHandedOver(callId: String) {
-        val changed = synchronized(jobs) { jobs[callId]?.let { jobs[callId] = it.copy(delegated = true) } != null }
+        val changed = jobsLock.withLock { jobs[callId]?.let { jobs[callId] = it.copy(delegated = true) } != null }
         if (changed) publishJobs()
     }
 
     private fun jobsCancelled(ids: List<String>) {
-        val changed = synchronized(jobs) {
+        val changed = jobsLock.withLock {
             ids.mapNotNull { id -> jobs[id]?.let { jobs[id] = it.copy(cancelled = true) } }.isNotEmpty()
         }
         if (changed) publishJobs()
     }
 
     private fun publishJobs() =
-        com.skyliner2008.jarvis.avatar.AvatarLiveFeed.jobs(synchronized(jobs) { jobs.values.sortedBy { it.startedAtMs } })
+        com.skyliner2008.jarvis.avatar.AvatarLiveFeed.jobs(jobsLock.withLock { jobs.values.sortedBy { it.startedAtMs } })
 
     /** turn ที่ผู้ใช้เรียก custom tool / skill แบบ chain — ขั้นตอนของ skill กำหนด TF เอง จึงไม่ให้ profile guard ไปขวาง */
     private var skillChainTurnKey: String = ""
@@ -214,10 +221,10 @@ class LiveToolBridge(
      * call's.
      */
     private suspend fun handOverIfSlow(event: LiveToolCallEvent, job: Job) {
-        val startedAt = System.currentTimeMillis()
+        val startedAt = currentTimeMillis()
         if (kotlinx.coroutines.withTimeoutOrNull(QUICK_ANSWER_MS) { job.join() } != null) {
             if (runningCallsMutex.withLock { event.callId in answeredCallIds }) {
-                logDebug("LiveBridge", "⚡ ${event.name} เสร็จใน ${System.currentTimeMillis() - startedAt} ms — หัวหน้าตอบเอง ไม่ส่งลูกน้อง")
+                logDebug("LiveBridge", "⚡ ${event.name} เสร็จใน ${currentTimeMillis() - startedAt} ms — หัวหน้าตอบเอง ไม่ส่งลูกน้อง")
             }
             return
         }
@@ -244,7 +251,7 @@ class LiveToolBridge(
             deliverCancelledResult(event, result)
             return
         }
-        runningCallsMutex.withLock { duplicateGuard.recordResult(event.callId, result, System.currentTimeMillis()) }
+        runningCallsMutex.withLock { duplicateGuard.recordResult(event.callId, result, currentTimeMillis()) }
         val sent = liveService.sendNativeToolResponse(
             callId = event.callId,
             toolName = event.name,
@@ -535,7 +542,7 @@ class LiveToolBridge(
             }
 
             // 2. กล้องเปิดสตรีมอยู่แล้ว — สั่งซ้ำจะรีสตาร์ท 2-turn pipeline แล้ววนลูปไม่รู้จบ
-            val sinceActivated = System.currentTimeMillis() - visionActivatedAtMs
+            val sinceActivated = currentTimeMillis() - visionActivatedAtMs
             if (visionActivatedAtMs > 0L && sinceActivated < VISION_REACTIVATE_BLOCK_MS) {
                 logDebug("LiveBridge", "🛡️ Duplicate vision_activate blocked (${sinceActivated}ms ago)")
                 respond(event, "EYES_ALREADY_OPEN: กล้องเปิดและกำลังสตรีมภาพสดอยู่แล้ว ห้ามเรียก vision_activate ซ้ำ — " +
@@ -674,7 +681,7 @@ class LiveToolBridge(
         // Outgoing message guard: model บางครั้งเรียก reply ซ้ำด้วยข้อความเดิม (เช่นหลัง reconnect) — ห้ามส่งซ้ำ
         if (event.name == "device_notification_reply") {
             val message = (effectiveArgs["message"] ?: effectiveArgs["text"] ?: "").trim()
-            val now = System.currentTimeMillis()
+            val now = currentTimeMillis()
             val previous = lastNotificationReply
             if (message.isNotBlank() && previous != null && previous.first == message && now - previous.second < 20_000L) {
                 logDebug("LiveBridge", "🛡️ Duplicate device_notification_reply blocked: '$message'")
@@ -731,7 +738,7 @@ class LiveToolBridge(
         when {
             event.name == "vision_activate" -> {
                 onAiVisionToggle?.invoke(true)
-                visionActivatedAtMs = System.currentTimeMillis()
+                visionActivatedAtMs = currentTimeMillis()
                 com.skyliner2008.jarvis.pet.PetVisionBridge.requestEyeOpen(true)
 
                 respond(event, "OK_EYES_OPEN. กล้องกำลังเปิดและเริ่มสตรีมภาพสดเข้าสู่ระบบ... ในเทิร์นนี้โปรดพูดตอบรับสั้นๆ 1 ประโยคเท่านั้น เช่น 'ไหนขอน้องจาวิสดูก่อนนะฮับบอส ถือของไว้ใกล้ๆ กล้องนะฮับ' ห้ามเดาสุ่มหรือตอบสิ่งที่เห็นในเทิร์นนี้เด็ดขาด ให้รอรับภาพสดที่ชัดเจนในอีก 1-2 วินาทีข้างหน้า"
@@ -1105,7 +1112,7 @@ If no tool is needed, respond: {"tool": "none", "args": {}}
             }
             // the user's words as the server hears them (Avatar mode's listening / thinking scenes), and the report
             // queue as the robot's task list shows it (a snapshot a few times a second: no change of the queue is missed)
-            synchronized(jobs) { jobs.clear() }
+            jobsLock.withLock { jobs.clear() }
             publishJobs()
             launch {
                 while (true) {
@@ -1115,7 +1122,7 @@ If no tool is needed, respond: {"tool": "none", "args": {}}
             }
             launch {
                 liveService.textOutputFlow.collect {
-                    if (it.role == "user") com.skyliner2008.jarvis.avatar.AvatarLiveFeed.heard(System.currentTimeMillis())
+                    if (it.role == "user") com.skyliner2008.jarvis.avatar.AvatarLiveFeed.heard(currentTimeMillis())
                 }
             }
             // results the report queue took — the AI tells them later, so their scenes wait for that
@@ -1167,7 +1174,7 @@ If no tool is needed, respond: {"tool": "none", "args": {}}
                     // กันโมเดลวนเรียก tool เดิมด้วยค่าเดิมในเทิร์นเดียวกัน — ตอบผลเดิม ไม่รันใหม่
                     val turn = liveService.userTurnSerial
                     val dup = runningCallsMutex.withLock {
-                        duplicateGuard.check(event.callId, event.name, event.args, turn, System.currentTimeMillis())
+                        duplicateGuard.check(event.callId, event.name, event.args, turn, currentTimeMillis())
                     }
                     if (dup !is DuplicateCallGuard.Decision.Run) {
                         val reply = when (dup) {

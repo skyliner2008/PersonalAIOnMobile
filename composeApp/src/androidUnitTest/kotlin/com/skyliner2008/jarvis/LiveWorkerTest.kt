@@ -225,10 +225,16 @@ class LiveWorkerTest {
         LiveWorker.Kind.values().forEach { kind ->
             assertFalse(LiveWorker.VOICE_LIVE in LiveWorker.usableModels(kind), "$kind")
         }
-        // phone 2026-10-04: the extended-thinking model answered no job — the last resort, after the two that do
+        // Voice moved to gemini-4-live -> gemini-3.1-flash-live-preview joins the worker pool!
         assertEquals("gemini-3.8-live", LiveWorker.usableModels(LiveWorker.Kind.THINKING).first())
+        assertTrue("gemini-3.1-flash-live-preview" in LiveWorker.usableModels(LiveWorker.Kind.THINKING))
         assertEquals("gemini-3.8-live-extended-thinking", LiveWorker.usableModels(LiveWorker.Kind.THINKING).last())
         assertEquals("gemini-2.5-flash-native-audio-preview-12-2025", LiveWorker.usableModels(LiveWorker.Kind.HEAVY).first())
         assertEquals("gemini-3.8-live", LiveWorker.usableModels(LiveWorker.Kind.GENERAL).first())
+
+        // Dynamic voice exclusion: if user switches voice to gemini-3.8-live, workers avoid it
+        LiveWorker.activeVoiceModel = "gemini-3.8-live"
+        assertFalse("gemini-3.8-live" in LiveWorker.usableModels(LiveWorker.Kind.GENERAL))
+        assertEquals("gemini-3.1-flash-live-preview", LiveWorker.usableModels(LiveWorker.Kind.GENERAL).first())
     }
 }

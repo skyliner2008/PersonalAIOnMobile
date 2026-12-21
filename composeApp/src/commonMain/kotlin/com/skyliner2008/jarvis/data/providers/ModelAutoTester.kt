@@ -1,5 +1,7 @@
 package com.skyliner2008.jarvis.data.providers
 
+import com.skyliner2008.jarvis.currentTimeMillis
+
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.logError
 import io.ktor.client.HttpClient
@@ -85,7 +87,7 @@ object ModelAutoTester {
         modelId: String,
         timeoutMs: Long,
     ): ModelCapability {
-        val started = System.currentTimeMillis()
+        val started = currentTimeMillis()
 
         // ── Test 1: chat ──
         val chatOk = try {
@@ -103,8 +105,8 @@ object ModelAutoTester {
         }
 
         if (!chatOk) {
-            logDebug(TAG, "❌ ${provider.providerId}/$modelId → chat ไม่ผ่าน (${System.currentTimeMillis() - started}ms)")
-            return ModelCapability(chatOk = false, toolsOk = false, latencyMs = System.currentTimeMillis() - started)
+            logDebug(TAG, "❌ ${provider.providerId}/$modelId → chat ไม่ผ่าน (${currentTimeMillis() - started}ms)")
+            return ModelCapability(chatOk = false, toolsOk = false, latencyMs = currentTimeMillis() - started)
         }
 
         // ── Test 2: tool calling ──
@@ -130,7 +132,7 @@ object ModelAutoTester {
             false
         }
 
-        val latency = System.currentTimeMillis() - started
+        val latency = currentTimeMillis() - started
         logDebug(TAG, "${if (toolsOk) "✅" else "🔶"} ${provider.providerId}/$modelId → chat=OK tools=${if (toolsOk) "OK" else "NO"} (${latency}ms)")
         return ModelCapability(chatOk = true, toolsOk = toolsOk, latencyMs = latency)
     }

@@ -1,19 +1,23 @@
 package com.skyliner2008.jarvis.data.embedding
 
+import com.skyliner2008.jarvis.data.ModelConfig
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.logError
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 
 /**
  * GeminiEmbeddingProvider — Cloud embedding ผ่าน Gemini REST API
  *
- * Model: gemini-embedding-001 → 3072 native dims, Matryoshka-truncated to 768
- * (text-embedding-004 ถูกปิดเมื่อ 14 ม.ค. 2026 — และ vector ของมันอยู่คนละ space อยู่แล้ว)
+ * Model: gemini-embedding-2 (100 RPM / 30K TPM / 1,000 RPD on Free Tier) → Matryoshka-truncated to 768.
+ * vectorSpace = "gemini-embedding-2" separates vectors cleanly from previous models so backfillEmbeddings()
+ * automatically re-embeds archival memories in the new vector space.
  *
  * Returns vector that is ALWAYS L2-normalized to 768 dims via fitToTargetDimension().
  * ขนาดเท่ากับ provider อื่นแต่เทียบ cosine ข้ามโมเดลไม่ได้ — vector ถูกบันทึกพร้อม [vectorSpace]
@@ -97,6 +101,8 @@ class GeminiEmbeddingProvider(
                 logError("GeminiEmbedding", "model=$model HTTP ${res.status.value}: $body")
                 emptyList()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("GeminiEmbedding", "model=$model failed: ${e.message}", e)
             emptyList()
@@ -108,6 +114,6 @@ class GeminiEmbeddingProvider(
     }
 
     private companion object {
-        const val MODEL = "gemini-embedding-001"
+        const val MODEL = ModelConfig.EMBEDDING_MODEL
     }
 }

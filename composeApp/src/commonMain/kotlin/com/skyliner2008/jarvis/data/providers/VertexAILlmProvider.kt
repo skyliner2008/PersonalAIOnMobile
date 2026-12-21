@@ -77,7 +77,7 @@ class VertexAILlmProvider(
         options: LlmOptions,
     ): LlmResult {
         val prompt = messages.lastOrNull()?.content ?: ""
-        val model = options.model ?: "gemini-2.0-flash-lite"
+        val model = options.model ?: com.skyliner2008.jarvis.data.ModelConfig.DEFAULT_MAIN_MODEL
         val url = getUrl("generateContent", model)
 
         return try {
@@ -146,10 +146,10 @@ class VertexAILlmProvider(
 
     private fun getFallbackModels(): List<LlmModelInfo> {
         return listOf(
-            LlmModelInfo("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite (Vertex)", supportsVision = true),
-            LlmModelInfo("gemini-2.0-flash-exp", "Gemini 2.0 Flash (Vertex)", supportsVision = true),
-            LlmModelInfo("gemini-1.5-pro", "Gemini 1.5 Pro (Vertex)", supportsVision = true),
-            LlmModelInfo("gemini-1.5-flash", "Gemini 1.5 Flash (Vertex)", supportsVision = true)
+            LlmModelInfo("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite (Vertex)", supportsVision = true),
+            LlmModelInfo("gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite (Vertex)", supportsVision = true),
+            LlmModelInfo("gemini-4-hydrogen", "Gemini 4 Hydrogen (Vertex)", supportsVision = true),
+            LlmModelInfo("gemini-3.8-flash", "Gemini 3.8 Flash (Vertex)", supportsVision = true)
         )
     }
 

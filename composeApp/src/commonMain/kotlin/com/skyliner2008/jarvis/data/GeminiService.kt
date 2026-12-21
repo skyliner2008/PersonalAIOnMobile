@@ -308,12 +308,10 @@ class GeminiService(
 
     /**
      * Cascade-aware embedding URL builder.
-     * `embedding-001` is deprecated and 404s on most projects since 2026-04;
-     * `gemini-embedding-001` (3072 dim) and `text-embedding-004` (768 dim)
-     * are the supported v1beta models.
+     * `gemini-embedding-2` (Free Tier: 100 RPM / 30K TPM / 1K RPD) and `gemini-embedding-001` fallback.
      */
-    private fun embedContentUrl(model: String = "gemini-embedding-001"): String =
-        "https://generativelanguage.googleapis.com/v1beta/models/$model:embedContent?key=$apiKey"
+    private fun embedContentUrl(model: String = ModelConfig.EMBEDDING_MODEL): String =
+        "https://generativelanguage.googleapis.com/v1beta/models/${model.removePrefix("models/")}:embedContent?key=$apiKey"
 
     private fun buildRequestJson(
         userMessage: String,
@@ -432,21 +430,32 @@ class GeminiService(
                     })
                 }
             }
-            enableGrounding -> buildJsonArray {
+            enableGrounding && !ModelConfig.isGemmaModel(modelName) -> buildJsonArray {
                 add(buildJsonObject { put("googleSearch", buildJsonObject {}) })
             }
             else -> null
+        }
+
+        val isGemma = ModelConfig.isGemmaModel(modelName)
+        // Gemma 4 on Free Tier has 16K TPM — keep system prompt compact so spillover requests fit within TPM
+        val effectiveSystemPrompt = if (isGemma && systemPrompt.length > 6_000) {
+            systemPrompt.take(6_000)
+        } else {
+            systemPrompt
         }
 
         return buildJsonObject {
             put("contents", contentsArray)
             put("system_instruction", buildJsonObject {
                 put("role", "system")
-                put("parts", buildJsonArray { add(buildJsonObject { put("text", systemPrompt) }) })
+                put("parts", buildJsonArray { add(buildJsonObject { put("text", effectiveSystemPrompt) }) })
             })
             put("generationConfig", buildJsonObject {
-                put("temperature", temperature)
-                put("maxOutputTokens", 8192)
+                // Gemini 4 / 3.5 Flash-Lite migration checklist: omit deprecated temperature parameter
+                if (!ModelConfig.omitTemperature(modelName)) {
+                    put("temperature", temperature)
+                }
+                put("maxOutputTokens", if (isGemma) 4096 else 8192)
             })
             if (forceTool && includeFunctionTools) {
                 put("tool_config", buildJsonObject {
@@ -1225,6 +1234,8 @@ class GeminiService(
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("GeminiService", "Generate flow failed", e)
             emit("⚠️ Error: ${e.message}")
@@ -1252,8 +1263,8 @@ class GeminiService(
      */
     suspend fun embedText(text: String, taskType: String? = "RETRIEVAL_DOCUMENT"): List<Float> {
         if (apiKey.isBlank() || text.isBlank()) return emptyList()
-        // Cascade: try gemini-embedding-001 (3072d → truncate) → text-embedding-004 (768d).
-        val cascade = listOf("gemini-embedding-001", "text-embedding-004")
+        // Cascade: try gemini-embedding-2 (1K RPD free tier) → gemini-embedding-001 (fallback).
+        val cascade = listOf(ModelConfig.EMBEDDING_MODEL, ModelConfig.EMBEDDING_FALLBACK_MODEL)
         for (model in cascade) {
             val raw = tryEmbedWith(model, text, taskType)
             if (raw.isNotEmpty()) {
@@ -1282,6 +1293,8 @@ class GeminiService(
                 logError("GeminiService", "Embedding model=$model Error ${res.status}: $err")
                 emptyList()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("GeminiService", "Embedding model=$model failed", e)
             emptyList()
@@ -1296,6 +1309,6 @@ class LiveToolCallContext : kotlin.coroutines.AbstractCoroutineContextElement(Ke
     companion object Key : kotlin.coroutines.CoroutineContext.Key<LiveToolCallContext>
 
     /** สิ่งที่ผลของ call นี้แสดงบนฉากข้อมูลของหุ่น (tool, data) — AvatarToolData.publish เขียน, LiveToolBridge อ่าน */
-    @kotlin.jvm.Volatile
+    @kotlin.concurrent.Volatile
     var avatarData: Pair<String, kotlinx.serialization.json.JsonElement>? = null
 }
