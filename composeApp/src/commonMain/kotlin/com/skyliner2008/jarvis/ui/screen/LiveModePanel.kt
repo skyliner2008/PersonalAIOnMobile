@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyliner2008.jarvis.camera.CameraPreviewView
 import com.skyliner2008.jarvis.automation.backtest.TradingAccount
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
 
 @Composable
@@ -41,6 +42,8 @@ fun LiveModePanel(
     riskPct: Double? = null,
     riskKillSwitchActive: Boolean = false
 ) {
+    val liveStr = LocalStrings.current.live
+    val avatarStr = LocalStrings.current.avatar
     val infinite = rememberInfiniteTransition(label = "live_ui")
     
     // Mic pulsing animation (only when NOT muted)
@@ -82,11 +85,11 @@ fun LiveModePanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val liveStatusText = when (liveConnectionState) {
-                        is com.skyliner2008.jarvis.data.ConnectionState.Connected -> "● READY"
-                        is com.skyliner2008.jarvis.data.ConnectionState.Error -> "● ERROR"
-                        is com.skyliner2008.jarvis.data.ConnectionState.Disconnected -> "● OFFLINE"
-                        is com.skyliner2008.jarvis.data.ConnectionState.Connecting,
-                        is com.skyliner2008.jarvis.data.ConnectionState.Reconnecting -> "● CONNECTING"
+                        is com.skyliner2008.jarvis.data.ConnectionState.Connected -> "● ${liveStr.liveConnected}"
+                        is com.skyliner2008.jarvis.data.ConnectionState.Error -> "● ${liveStr.liveError}"
+                        is com.skyliner2008.jarvis.data.ConnectionState.Disconnected -> "● ${liveStr.liveDisconnected}"
+                        is com.skyliner2008.jarvis.data.ConnectionState.Connecting -> "● ${liveStr.liveConnecting}"
+                        is com.skyliner2008.jarvis.data.ConnectionState.Reconnecting -> "● ${liveStr.liveReconnecting}"
                     }
                     val liveStatusColor = when (liveConnectionState) {
                         is com.skyliner2008.jarvis.data.ConnectionState.Connected -> Color(0xFF69F0AE)
@@ -209,7 +212,7 @@ fun LiveModePanel(
                             contentAlignment = Alignment.TopStart
                         ) {
                             Text(
-                                "AI กำลังวิเคราะห์ภาพ...",
+                                avatarStr.scanningVision,
                                 color = JarvisTheme.Cyan,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -241,11 +244,11 @@ fun LiveModePanel(
                     ) {
                         Icon(
                             if (isCameraActive) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                            contentDescription = "Camera",
+                            contentDescription = liveStr.toggleCamera,
                             tint = if (isCameraActive) JarvisTheme.Cyan else Color.White.copy(0.4f)
                         )
                     }
-                    Text("กล้อง", color = Color.White.copy(0.4f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(liveStr.toggleCamera, color = Color.White.copy(0.4f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
                 }
 
                 // Center: Big Pulsing Mic (Mute Toggle)
@@ -289,11 +292,11 @@ fun LiveModePanel(
                     ) {
                         Icon(
                             Icons.Default.Cameraswitch,
-                            contentDescription = "Switch",
+                            contentDescription = liveStr.switchCamera,
                             tint = if (isCameraActive) Color.White.copy(0.7f) else Color.White.copy(0.2f)
                         )
                     }
-                    Text("สลับกล้อง", color = Color.White.copy(0.4f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(liveStr.switchCamera, color = Color.White.copy(0.4f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

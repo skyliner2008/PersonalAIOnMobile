@@ -264,7 +264,11 @@ Phase 5: Jarvis Automation — ตั้งค่าระบบเฝ้าต�
      * — เวอร์ชันเต็ม: identity + methodology + integrity + chat rules
      */
     val CHAT_SYSTEM_PROMPT: String
-        get() = "$CORE_IDENTITY\n\n$TRADING_METHODOLOGY\n\n$TOOL_INTEGRITY_RULES\n\n$DEVICE_CONTROL_RULES\n\n$CHAT_RULES"
+        get() {
+            val base = "$CORE_IDENTITY\n\n$TRADING_METHODOLOGY\n\n$TOOL_INTEGRITY_RULES\n\n$DEVICE_CONTROL_RULES\n\n$CHAT_RULES"
+            val langOverride = com.skyliner2008.jarvis.i18n.LocaleManager.resolved.aiPromptLanguageOverride(isLiveVoice = false)
+            return if (langOverride.isBlank()) base else "$base\n\n$langOverride"
+        }
 
     /**
      * System prompt สำหรับ External Providers (Claude / OpenAI / OpenRouter / MiniMax)
@@ -280,6 +284,11 @@ Phase 5: Jarvis Automation — ตั้งค่าระบบเฝ้าต�
             appendLine("- เมื่อผู้ใช้สั่ง \"วิเคราะห์เชิงลึก\" ให้ใช้ 'trading_deep_analysis_suite' เป็นเครื่องมือหลัก")
             appendLine("- เมื่อวิเคราะห์ MT5 ให้เรียก trading_mt5_analyze หลาย timeframe (H4, H1, M15) แล้วสรุปเป็นตาราง")
             appendLine("- แสดงผลด้วยตาราง/ลิสที่อ่านง่าย พร้อม Risk Assessment เสมอ")
+            val langOverride = com.skyliner2008.jarvis.i18n.LocaleManager.resolved.aiPromptLanguageOverride(isLiveVoice = false)
+            if (langOverride.isNotBlank()) {
+                appendLine()
+                appendLine(langOverride)
+            }
         }
 
     /**
@@ -542,9 +551,16 @@ $TOOL_INTEGRITY_RULES
      * สลับระหว่าง Virtual Desk Pet persona กับ Official Assistant persona อัตโนมัติ
      */
     val LIVE_SYSTEM_PROMPT: String
-        get() = if (isPetMode) {
-            PET_LIVE_SYSTEM_PROMPT
-        } else {
-            "$CORE_IDENTITY\n\n$DEVICE_CONTROL_RULES\n\n$LIVE_RULES"
+        get() {
+            val base = if (isPetMode) {
+                PET_LIVE_SYSTEM_PROMPT
+            } else {
+                "$CORE_IDENTITY\n\n$DEVICE_CONTROL_RULES\n\n$LIVE_RULES"
+            }
+            val langOverride = com.skyliner2008.jarvis.i18n.LocaleManager.resolved.aiPromptLanguageOverride(
+                isLiveVoice = true,
+                isPetMode = isPetMode
+            )
+            return if (langOverride.isBlank()) base else "$base\n\n$langOverride"
         }
 }

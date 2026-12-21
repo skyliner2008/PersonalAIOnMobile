@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.components.LivePulse
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
 
@@ -36,6 +37,7 @@ fun JarvisTopBar(
     onClearChat: () -> Unit = {},
     showActions: Boolean = true
 ) {
+    val nav = LocalStrings.current.nav
     Surface(color = JarvisTheme.Surface) {
         Column {
             CenterAlignedTopAppBar(
@@ -60,35 +62,35 @@ fun JarvisTopBar(
                         IconButton(onClick = onClearChat) {
                             Icon(
                                 Icons.Default.DeleteSweep,
-                                contentDescription = "Clear Chat",
+                                contentDescription = nav.clearChat,
                                 tint = JarvisTheme.Red.copy(alpha = 0.8f)
                             )
                         }
                         IconButton(onClick = showTools) {
                             Icon(
                                 Icons.Default.Apps,
-                                contentDescription = "Tool List",
+                                contentDescription = nav.toolList,
                                 tint = JarvisTheme.Cyan.copy(alpha = 0.85f)
                             )
                         }
                         IconButton(onClick = showChart) {
                             Icon(
                                 Icons.AutoMirrored.Filled.TrendingUp,
-                                contentDescription = "TradingView",
+                                contentDescription = nav.tradingView,
                                 tint = JarvisTheme.Cyan
                             )
                         }
                         IconButton(onClick = showAutomation) {
                             Icon(
                                 Icons.Default.NotificationsActive,
-                                contentDescription = "Cron Jobs",
+                                contentDescription = nav.cronJobs,
                                 tint = JarvisTheme.Cyan.copy(alpha = 0.85f)
                             )
                         }
                         IconButton(onClick = showSettings) {
                             Icon(
                                 Icons.Default.Settings,
-                                contentDescription = "Settings",
+                                contentDescription = nav.settings,
                                 tint = Color.White.copy(alpha = 0.7f)
                             )
                         }

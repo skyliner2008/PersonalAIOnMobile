@@ -101,6 +101,9 @@ fun PetSettingsDialog(
                     .padding(18.dp)
             ) {
                 // Header
+                val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+                val av = allStr.avatar
+                val common = allStr.common
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -110,7 +113,7 @@ fun PetSettingsDialog(
                         Text("⚙️", fontSize = 22.sp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "การตั้งค่าโหมด Avatar",
+                            text = av.settingsTitle,
                             color = Color.White,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
@@ -123,7 +126,7 @@ fun PetSettingsDialog(
                     ) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = common.close,
                             tint = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -140,7 +143,7 @@ fun PetSettingsDialog(
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val tabs = listOf("👤 โปรไฟล์ใบหน้า", "🖥️ แสดงผล & ตรวจจับ")
+                    val tabs = listOf(av.tabFaceProfiles, av.tabDisplayDetection)
                     tabs.forEachIndexed { index, title ->
                         val isSelected = selectedTab == index
                         Surface(
@@ -205,6 +208,9 @@ fun PetSettingsDialog(
 
     // Modal: Rename Slot
     if (editingSlotIndex != null) {
+        val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+        val av = allStr.avatar
+        val common = allStr.common
         Dialog(onDismissRequest = { editingSlotIndex = null }) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -216,7 +222,7 @@ fun PetSettingsDialog(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "แก้ไขชื่อสล็อตที่ ${(editingSlotIndex ?: 0) + 1}",
+                        text = "${av.editSlotTitlePrefix}${(editingSlotIndex ?: 0) + 1}",
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
@@ -226,7 +232,7 @@ fun PetSettingsDialog(
                         value = editingSlotName,
                         onValueChange = { editingSlotName = it },
                         singleLine = true,
-                        placeholder = { Text("ใส่ชื่อ เช่น บอส, คุณแม่, เพื่อน", color = Color.Gray, fontSize = 13.sp) },
+                        placeholder = { Text(av.enterNamePlaceholder, color = Color.Gray, fontSize = 13.sp) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
@@ -241,7 +247,7 @@ fun PetSettingsDialog(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { editingSlotIndex = null }) {
-                            Text("ยกเลิก", color = Color.Gray, fontSize = 13.sp)
+                            Text(common.cancel, color = Color.Gray, fontSize = 13.sp)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
@@ -253,7 +259,7 @@ fun PetSettingsDialog(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF))
                         ) {
-                            Text("บันทึกชื่อ", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(av.saveName, color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -274,6 +280,9 @@ private fun TabFaceProfiles(
     onDeleteFace: (slotIndex: Int) -> Unit,
     onStartRename: (slotIndex: Int, currentName: String) -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val av = allStr.avatar
+    val common = allStr.common
     Column(modifier = Modifier.fillMaxWidth()) {
         // Recognition Live Status Card
         // by slot, not by the label: "ตรวจพบใบหน้า (ยังไม่ลงทะเบียน)" used to show as recognized (green, the text twice)
@@ -311,9 +320,9 @@ private fun TabFaceProfiles(
                 Column {
                     Text(
                         text = when {
-                            hasDetectedFace && isRecognized -> "ตรวจพบใบหน้า: $currentRecognizedPerson"
-                            hasDetectedFace -> currentRecognizedPerson ?: "ตรวจพบใบหน้าใหม่ (ยังไม่ได้ลงทะเบียน)"
-                            else -> "ยังตรวจไม่พบใบหน้าหน้ากล้อง"
+                            hasDetectedFace && isRecognized -> "${av.faceDetectedPrefix}$currentRecognizedPerson"
+                            hasDetectedFace -> currentRecognizedPerson ?: av.faceDetectedNew
+                            else -> av.noFaceDetected
                         },
                         color = Color.White,
                         fontSize = 13.sp,
@@ -321,10 +330,7 @@ private fun TabFaceProfiles(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (hasDetectedFace)
-                            "หันหน้าตรงเข้าหากล้อง แล้วกด \"บันทึก\" เพื่อจดจำใบหน้าลงในสล็อต"
-                        else
-                            "กรุณาหันหน้าเข้าหากล้องในระยะ 30-70 ซม. เพื่อเริ่มการตรวจจับ",
+                        text = if (hasDetectedFace) av.faceAlignHint else av.faceDistanceHint,
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 11.sp
                     )
@@ -335,16 +341,13 @@ private fun TabFaceProfiles(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "สล็อตโปรไฟล์ใบหน้า (5 สล็อต)",
+            text = av.faceSlotsTitle,
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = if (embeddingAvailable)
-                "จดจำใบหน้าด้วยโมเดล SFace ในเครื่อง (ไม่ส่งภาพออกนอกเครื่อง) — แยกคนได้แม้ยิ้มหรือพูด ตอนสแกนให้มองตรงในที่สว่าง"
-            else
-                "ระบบจะคำนวณสัดส่วนเรขาคณิต (Landmarks) และแยกแยะใบหน้าที่มีความใกล้เคียงที่สุดอัตโนมัติ",
+            text = if (embeddingAvailable) av.sfaceLocalDesc else av.landmarksDesc,
             color = Color.White.copy(alpha = 0.55f),
             fontSize = 10.sp
         )
@@ -403,7 +406,7 @@ private fun TabFaceProfiles(
                                 ) {
                                     Icon(
                                         Icons.Default.Edit,
-                                        contentDescription = "Rename",
+                                        contentDescription = av.rename,
                                         tint = Color.White.copy(alpha = 0.6f),
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -413,9 +416,9 @@ private fun TabFaceProfiles(
                             val needsRescan = profile.isEnrolled && embeddingAvailable && !profile.usesEmbedding
                             Text(
                                 text = when {
-                                    needsRescan -> "⚠️ บันทึกด้วยระบบเก่า — กด \"สแกนทับ\" เพื่อใช้ระบบจดจำใหม่"
-                                    profile.isEnrolled -> "✅ ลงทะเบียนแล้ว"
-                                    else -> "⚪ ยังว่าง"
+                                    needsRescan -> av.legacyFaceWarn
+                                    profile.isEnrolled -> av.registered
+                                    else -> av.emptySlot
                                 },
                                 color = when {
                                     needsRescan -> Color(0xFFFFB300)
@@ -437,7 +440,7 @@ private fun TabFaceProfiles(
                             modifier = Modifier.height(30.dp)
                         ) {
                             Text(
-                                text = if (profile.isEnrolled) "สแกนทับ" else "บันทึก",
+                                text = if (profile.isEnrolled) av.rescan else av.register,
                                 color = if (profile.isEnrolled) Color.White else Color.Black,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -452,7 +455,7 @@ private fun TabFaceProfiles(
                             ) {
                                 Icon(
                                     Icons.Default.Delete,
-                                    contentDescription = "Delete",
+                                    contentDescription = common.delete,
                                     tint = Color(0xFFFF5252),
                                     modifier = Modifier.size(17.dp)
                                 )
@@ -476,6 +479,9 @@ private fun TabDisplayAndVision(
     onToggleCamera: () -> Unit,
     onOpenVisionTest: (() -> Unit)? = null
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val av = allStr.avatar
+    val common = allStr.common
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -497,14 +503,14 @@ private fun TabDisplayAndVision(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "🧪 ทดสอบการมองเห็น (Bounding Box)",
+                            text = av.visionTestTitle,
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "ภาพกล้องสด + กรอบใบหน้า มือ (จุด 21 จุด) และสิ่งของ พร้อมคะแนนของแต่ละโมเดล",
+                            text = av.visionTestDesc,
                             color = Color.White.copy(alpha = 0.55f),
                             fontSize = 11.sp
                         )
@@ -515,7 +521,7 @@ private fun TabDisplayAndVision(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text(text = "เปิด", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = common.open, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -537,14 +543,14 @@ private fun TabDisplayAndVision(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "แสดงข้อมูลดีบักบนหน้าจอ (Debug HUD)",
+                        text = av.debugHudTitle,
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "แสดงป้าย [👀 Face tracked] และ [🎯 Detections] มุมบนซ้าย",
+                        text = av.debugHudDesc,
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = 11.sp
                     )
@@ -578,14 +584,14 @@ private fun TabDisplayAndVision(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ระบบเฝ้าโต๊ะ (Desk Sentry)",
+                        text = av.deskSentryTitle,
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "ส่งเสียงแจ้งเตือนเมื่อตรวจพบคนแปลกหน้าเข้าใกล้โต๊ะ",
+                        text = av.deskSentryDesc,
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = 11.sp
                     )
@@ -619,14 +625,14 @@ private fun TabDisplayAndVision(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "กล้องที่ใช้งานสำหรับ Vision",
+                        text = av.visionCameraTitle,
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (isFrontCam) "📷 กำลังใช้กล้องหน้า (ส่องหน้าผู้ใช้)" else "📷 กำลังใช้กล้องหลัง (ส่องโต๊ะ/ห้อง)",
+                        text = if (isFrontCam) av.usingFrontCam else av.usingBackCam,
                         color = if (isFrontCam) Color(0xFF00F0FF) else Color(0xFFFF9100),
                         fontSize = 11.sp
                     )
@@ -640,12 +646,12 @@ private fun TabDisplayAndVision(
                 ) {
                     Icon(
                         Icons.Default.FlipCameraAndroid,
-                        contentDescription = "Switch Camera",
+                        contentDescription = av.switchCam,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("สลับกล้อง", color = Color.White, fontSize = 12.sp)
+                    Text(av.switchCam, color = Color.White, fontSize = 12.sp)
                 }
             }
         }

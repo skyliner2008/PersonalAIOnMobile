@@ -106,6 +106,7 @@ class ChartController(
             database.jarvisDatabaseQueries.getSetting("chart_overlays").executeAsOneOrNull()
         }?.split(",")?.map { it.trim().lowercase() }?.filter { isValidOverlay(it) }?.toSet()
             ?: setOf("ema50")
+        _chartLocale.value = com.skyliner2008.jarvis.i18n.LocaleManager.resolved.chartLocale
     }
 
     fun openChart(symbol: String, candles: List<com.skyliner2008.jarvis.tools.trading.Candle>, smc: com.skyliner2008.jarvis.tools.trading.SmcAnalysisResult? = null) {

@@ -3,6 +3,7 @@ package com.skyliner2008.jarvis.data.providers
 import com.skyliner2008.jarvis.logDebug
 import com.skyliner2008.jarvis.data.ModelListResponse
 import com.skyliner2008.jarvis.data.GeminiModel
+import com.skyliner2008.jarvis.i18n.LocaleManager
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
@@ -41,11 +42,14 @@ object ApiKeyTester {
         val error: String? = null,
     ) {
         val displayMessage: String
-            get() = when {
-                ok && modelsFound > 0 -> "✓ เชื่อมต่อสำเร็จ! ($modelsFound models) - อย่าลืมกด Save ด้านล่าง"
-                ok -> "✓ เชื่อมต่อสำเร็จ! (${latencyMs}ms) - อย่าลืมกด Save ด้านล่าง"
-                error != null -> "✗ $error"
-                else -> "✗ Failed"
+            get() {
+                val s = LocaleManager.strings.settings
+                return when {
+                    ok && modelsFound > 0 -> "${s.testConnectedPrefix} ($modelsFound models) - ${s.testRememberSaveSuffix}"
+                    ok -> "${s.testConnectedPrefix} (${latencyMs}ms) - ${s.testRememberSaveSuffix}"
+                    error != null -> "✗ $error"
+                    else -> s.testFailedLabel
+                }
             }
     }
 
@@ -59,37 +63,38 @@ object ApiKeyTester {
      * (AIza…, gsk_…, etc.) so we don't block on prefix.
      */
     fun validateFormat(providerId: String, apiKey: String): String? {
-        if (apiKey.isBlank()) return "Key is empty"
+        val s = LocaleManager.strings.settings
+        if (apiKey.isBlank()) return s.keyEmptyError
         val k = apiKey.trim()
         return when (providerId.lowercase()) {
             "gemini" -> when {
-                k.length < 10 -> "Key looks too short"
+                k.length < 10 -> s.keyTooShortError
                 // Soft hint only — do NOT block non-AIza keys
                 else -> null
             }
             "openai" -> when {
-                !k.startsWith("sk-") -> "OpenAI keys start with \"sk-\""
-                k.length < 40 -> "Key looks too short"
+                !k.startsWith("sk-") -> "OpenAI ${s.keyStartsWithPrefix} \"sk-\""
+                k.length < 40 -> s.keyTooShortError
                 else -> null
             }
             "claude", "anthropic" -> when {
-                !k.startsWith("sk-ant-") -> "Claude keys start with \"sk-ant-\""
-                k.length < 40 -> "Key looks too short"
+                !k.startsWith("sk-ant-") -> "Claude ${s.keyStartsWithPrefix} \"sk-ant-\""
+                k.length < 40 -> s.keyTooShortError
                 else -> null
             }
             "openrouter" -> when {
-                !k.startsWith("sk-or-") -> "OpenRouter keys start with \"sk-or-\""
-                k.length < 40 -> "Key looks too short"
+                !k.startsWith("sk-or-") -> "OpenRouter ${s.keyStartsWithPrefix} \"sk-or-\""
+                k.length < 40 -> s.keyTooShortError
                 else -> null
             }
             "groq" -> when {
-                !k.startsWith("gsk_") -> "Groq keys start with \"gsk_\""
-                k.length < 30 -> "Key looks too short"
+                !k.startsWith("gsk_") -> "Groq ${s.keyStartsWithPrefix} \"gsk_\""
+                k.length < 30 -> s.keyTooShortError
                 else -> null
             }
             "nvidia_nim", "nim" -> when {
-                !k.startsWith("nvapi-") -> "NVIDIA NIM keys start with \"nvapi-\""
-                k.length < 30 -> "Key looks too short"
+                !k.startsWith("nvapi-") -> "NVIDIA NIM ${s.keyStartsWithPrefix} \"nvapi-\""
+                k.length < 30 -> s.keyTooShortError
                 else -> null
             }
             // Vertex AI uses ADC — no API key format to validate
@@ -107,7 +112,7 @@ object ApiKeyTester {
         return when {
             k.isBlank() -> null
             k.startsWith("AIza") -> null  // classic format
-            else -> "Non-standard prefix — tap Test to verify"
+            else -> LocaleManager.strings.settings.nonStandardPrefixHint
         }
     }
 

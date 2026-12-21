@@ -78,6 +78,7 @@ internal fun TerminalOverviewTab(
     val lossCount = positions.count { it.netPnl < 0.0 }
     val winCount = positions.count { it.netPnl > 0.0 }
 
+    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
     // P2 — period selector state
     var selectedPeriod by remember { mutableStateOf(PeriodFilter.Today) }
     val periodDeals = remember(deals, selectedPeriod) { deals.filterByPeriod(selectedPeriod) }
@@ -98,14 +99,14 @@ internal fun TerminalOverviewTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MetricCard(
                     modifier = Modifier.weight(1f),
-                    label = "Balance",
+                    label = tr.balance,
                     value = formatMoney(balance, currency),
                     icon = Icons.Default.AccountBalance,
                     accent = JarvisTheme.Cyan
                 )
                 MetricCard(
                     modifier = Modifier.weight(1f),
-                    label = "Equity",
+                    label = tr.equity,
                     value = formatMoney(equity, currency),
                     icon = Icons.Default.Balance,
                     accent = JarvisTheme.Purple
@@ -116,14 +117,14 @@ internal fun TerminalOverviewTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MetricCard(
                     modifier = Modifier.weight(1f),
-                    label = "Margin",
+                    label = tr.margin,
                     value = formatMoney(margin, currency),
                     icon = Icons.AutoMirrored.Filled.TrendingUp,
                     accent = Color(0xFFFFB74D)
                 )
                 MetricCard(
                     modifier = Modifier.weight(1f),
-                    label = "Free Margin",
+                    label = tr.freeMargin,
                     value = formatMoney(freeMargin, currency),
                     icon = Icons.AutoMirrored.Filled.TrendingDown,
                     accent = PositiveGreen
@@ -140,7 +141,7 @@ internal fun TerminalOverviewTab(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Margin Level", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr.marginLevel, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
                         Text(
                             if (margin <= 0.0) "—" else "${marginLevelPct.roundToInt()}%",
@@ -190,7 +191,7 @@ internal fun TerminalOverviewTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Account", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.account, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     KvRow("Login", account?.login?.ifBlank { "—" } ?: "—")
                     KvRow("Server", account?.server?.ifBlank { "—" } ?: "—")
                     KvRow("Name", account?.accountName?.ifBlank { "—" } ?: "—")
@@ -209,14 +210,14 @@ internal fun TerminalOverviewTab(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Open Positions", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(tr.openPositions, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("${positions.size} active", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                        Text("${positions.size}${tr.activeSuffix}", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        PnlMiniStat(modifier = Modifier.weight(1f), label = "Winning", value = winCount.toString(), color = PositiveGreen)
-                        PnlMiniStat(modifier = Modifier.weight(1f), label = "Losing", value = lossCount.toString(), color = NegativeRed)
-                        PnlMiniStat(modifier = Modifier.weight(1f), label = "History", value = deals.size.toString(), color = JarvisTheme.Cyan)
+                        PnlMiniStat(modifier = Modifier.weight(1f), label = tr.winning, value = winCount.toString(), color = PositiveGreen)
+                        PnlMiniStat(modifier = Modifier.weight(1f), label = tr.losing, value = lossCount.toString(), color = NegativeRed)
+                        PnlMiniStat(modifier = Modifier.weight(1f), label = tr.history, value = deals.size.toString(), color = JarvisTheme.Cyan)
                     }
                 }
             }
@@ -262,9 +263,10 @@ private fun PeriodStatsCard(
                 }
             }
 
+            val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
             if (stats.total == 0) {
                 Text(
-                    "No closed trades in this period",
+                    tr.noTradesInPeriod,
                     color = Color.White.copy(alpha = 0.4f),
                     fontSize = 11.sp,
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -274,7 +276,7 @@ private fun PeriodStatsCard(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Win Rate", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                            Text(tr.winRate, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "${stats.winRate.roundToInt()}%",
@@ -295,26 +297,26 @@ private fun PeriodStatsCard(
 
                 // Stats 2x3 grid
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatMini(modifier = Modifier.weight(1f), label = "Trades", value = stats.total.toString(), color = JarvisTheme.Cyan)
-                    StatMini(modifier = Modifier.weight(1f), label = "Wins", value = stats.wins.toString(), color = PositiveGreen)
-                    StatMini(modifier = Modifier.weight(1f), label = "Losses", value = stats.losses.toString(), color = NegativeRed)
+                    StatMini(modifier = Modifier.weight(1f), label = tr.trades, value = stats.total.toString(), color = JarvisTheme.Cyan)
+                    StatMini(modifier = Modifier.weight(1f), label = tr.wins, value = stats.wins.toString(), color = PositiveGreen)
+                    StatMini(modifier = Modifier.weight(1f), label = tr.losses, value = stats.losses.toString(), color = NegativeRed)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     StatMini(
                         modifier = Modifier.weight(1f),
-                        label = "Total PnL",
+                        label = tr.totalPnl,
                         value = formatSignedMoney(stats.totalProfit, currency),
                         color = if (stats.totalProfit >= 0) PositiveGreen else NegativeRed,
                     )
                     StatMini(
                         modifier = Modifier.weight(1f),
-                        label = "Best Trade",
+                        label = tr.bestTrade,
                         value = formatSignedMoney(stats.bestTrade, currency),
                         color = PositiveGreen,
                     )
                     StatMini(
                         modifier = Modifier.weight(1f),
-                        label = "Worst",
+                        label = tr.worstTrade,
                         value = formatSignedMoney(stats.worstTrade, currency),
                         color = NegativeRed,
                     )
@@ -360,7 +362,8 @@ private fun HeroPnlCard(runningPnl: Double, currency: String, equity: Double, la
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text("LIVE PnL", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold)
+                    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
+                    Text(tr.livePnl, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.weight(1f))
                     Box(
                         modifier = Modifier
@@ -386,12 +389,13 @@ private fun HeroPnlCard(runningPnl: Double, currency: String, equity: Double, la
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Equity", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
+                    val tr2 = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
+                    Text(tr2.equity, color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(formatMoney(equity, currency), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     if (lastSyncAt > 0) {
-                        Text("updated ${formatRelativeTs(lastSyncAt)}", color = Color.White.copy(alpha = 0.45f), fontSize = 10.sp)
+                        Text("${tr2.updatedPrefix}${formatRelativeTs(lastSyncAt)}", color = Color.White.copy(alpha = 0.45f), fontSize = 10.sp)
                     }
                 }
             }

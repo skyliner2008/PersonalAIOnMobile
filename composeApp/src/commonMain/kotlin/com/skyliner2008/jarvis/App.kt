@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyliner2008.jarvis.db.DatabaseDriverFactory
+import com.skyliner2008.jarvis.i18n.LocalStrings
+import com.skyliner2008.jarvis.i18n.ProvideAppStrings
+import com.skyliner2008.jarvis.i18n.stringsFor
 import com.skyliner2008.jarvis.ui.components.ErrorBanner
 import com.skyliner2008.jarvis.ui.components.MessageBubble
 import com.skyliner2008.jarvis.ui.components.TypingIndicator
@@ -131,6 +136,8 @@ fun App(
     val testFaceStateOverride by viewModel.testFaceStateOverride.collectAsStateWithLifecycle()
     val alwaysLiveProfile by viewModel.alwaysLiveProfile.collectAsStateWithLifecycle()
     val isDemoRunning by viewModel.isDemoRunning.collectAsStateWithLifecycle()
+    val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val strings = remember(appLanguage) { stringsFor(appLanguage) }
 
     var showSettings by remember { mutableStateOf(false) }
     var showAlwaysLive by remember { mutableStateOf(false) }
@@ -141,6 +148,7 @@ fun App(
     var showClearConfirm by remember { mutableStateOf(false) }
     var showMeeting by remember { mutableStateOf(false) }
     var showTranslate by remember { mutableStateOf(false) }
+    var showQuickLangMenu by remember { mutableStateOf(false) }
     var chartSettingsSignal by remember { mutableLongStateOf(0L) }
     val backtestRuns by com.skyliner2008.jarvis.automation.backtest.BacktestResultStore.runs.collectAsStateWithLifecycle()
 
@@ -194,17 +202,17 @@ fun App(
     val scope = rememberCoroutineScope()
 
     val currentOverlayTitle = when {
-        showMeeting -> "บันทึกการประชุม"
-        showTranslate -> "แปลภาษาสด"
-        showToolList -> "Tool List"
-        showAutomation -> "Cron Jobs"
-        showTradingTerminal -> "MT5 Terminal"
-        showBacktest -> "Backtest Lab"
-        showSettings -> "Settings"
+        showMeeting -> strings.nav.meeting
+        showTranslate -> strings.nav.translate
+        showToolList -> strings.nav.toolList
+        showAutomation -> strings.nav.cronJobs
+        showTradingTerminal -> strings.nav.mt5Terminal
+        showBacktest -> strings.nav.backtestLab
+        showSettings -> strings.nav.settings
         showChart -> when (chartViewMode) {
-            "financials" -> "Company Financials ($chartSymbol)"
-            "tradingview" -> "TradingView ($chartSymbol)"
-            else -> "Trading Dashboard ($chartSymbol)"
+            "financials" -> "${strings.nav.financials} ($chartSymbol)"
+            "tradingview" -> "${strings.nav.tradingView} ($chartSymbol)"
+            else -> "${strings.nav.tradingDashboard} ($chartSymbol)"
         }
         else -> null
     }
@@ -364,7 +372,7 @@ fun App(
                 } catch (_: Exception) {
                     null
                 }
-                viewModel.setTestEmotion(emotion, if (emotion != null) "🧪 โหมดทดสอบ: ${emotion.name}" else null)
+                viewModel.setTestEmotion(emotion, if (emotion != null) "${strings.live.statusTestModePrefix}${emotion.name}" else null)
             }
         }
         registerNotificationAnnouncement?.invoke { appName, sender, content ->
@@ -382,8 +390,9 @@ fun App(
         onKeepScreenOn(showAlwaysLive)
     }
 
-    MaterialTheme(colorScheme = JarvisTheme.ColorScheme) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    ProvideAppStrings(language = appLanguage) {
+        MaterialTheme(colorScheme = JarvisTheme.ColorScheme) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = JarvisTheme.Dark,
@@ -414,19 +423,19 @@ fun App(
                         ) {
                             if (!hasOverlayScreen) {
                                 IconButton(onClick = { showClearConfirm = true }) {
-                                    Icon(Icons.Default.DeleteSweep, "Clear Chat", tint = JarvisTheme.Red.copy(alpha = 0.8f))
+                                    Icon(Icons.Default.DeleteSweep, strings.nav.clearChat, tint = JarvisTheme.Red.copy(alpha = 0.8f))
                                 }
                                 IconButton(onClick = { showToolList = true }) {
-                                    Icon(Icons.Default.Apps, "Tool List", tint = JarvisTheme.Cyan)
+                                    Icon(Icons.Default.Apps, strings.nav.toolList, tint = JarvisTheme.Cyan)
                                 }
                                 IconButton(onClick = { viewModel.openChart() }) {
-                                    Icon(Icons.AutoMirrored.Filled.TrendingUp, "TradingView", tint = JarvisTheme.Cyan)
+                                    Icon(Icons.AutoMirrored.Filled.TrendingUp, strings.nav.tradingView, tint = JarvisTheme.Cyan)
                                 }
                                 IconButton(onClick = { showAutomation = true }) {
-                                    Icon(Icons.Default.NotificationsActive, "Cron Jobs", tint = JarvisTheme.Cyan)
+                                    Icon(Icons.Default.NotificationsActive, strings.nav.cronJobs, tint = JarvisTheme.Cyan)
                                 }
                                 IconButton(onClick = { showBacktest = true }) {
-                                    Icon(Icons.Default.BarChart, "Backtest Lab", tint = JarvisTheme.Cyan)
+                                    Icon(Icons.Default.BarChart, strings.nav.backtestLab, tint = JarvisTheme.Cyan)
                                 }
                                 IconButton(onClick = {
                                     showTradingTerminal = true
@@ -435,8 +444,44 @@ fun App(
                                     Text("MT5", color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold)
                                 }
                                 Spacer(modifier = Modifier.weight(1f))
+                                Box {
+                                    IconButton(onClick = { showQuickLangMenu = true }) {
+                                        Text(
+                                            text = appLanguage.resolve().flag,
+                                            fontSize = 18.sp
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showQuickLangMenu,
+                                        onDismissRequest = { showQuickLangMenu = false },
+                                        containerColor = JarvisTheme.Card
+                                    ) {
+                                        com.skyliner2008.jarvis.i18n.AppLanguage.selectable.forEach { lang ->
+                                            val isSelected = lang == appLanguage
+                                            val label = if (lang == com.skyliner2008.jarvis.i18n.AppLanguage.SYSTEM) {
+                                                "${lang.flag} ${strings.settings.languageAutoLabel} (${lang.resolve().nativeName})"
+                                            } else {
+                                                "${lang.flag} ${lang.nativeName}"
+                                            }
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = if (isSelected) "✓ $label" else label,
+                                                        color = if (isSelected) JarvisTheme.Cyan else Color.White,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                        fontSize = 13.sp
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showQuickLangMenu = false
+                                                    viewModel.setAppLanguage(lang)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                                 IconButton(onClick = { showSettings = true }) {
-                                    Icon(Icons.Default.Settings, "Settings", tint = Color.White.copy(alpha = 0.75f))
+                                    Icon(Icons.Default.Settings, strings.nav.settings, tint = Color.White.copy(alpha = 0.75f))
                                 }
                             } else {
                                 Text(
@@ -448,11 +493,11 @@ fun App(
                                 )
                                 if (showChart) {
                                     IconButton(onClick = { chartSettingsSignal += 1L }) {
-                                        Icon(Icons.Default.Settings, "Widget Settings", tint = Color.White)
+                                        Icon(Icons.Default.Settings, strings.nav.widgetSettings, tint = Color.White)
                                     }
                                 }
                                 IconButton(onClick = { closeOverlay() }) {
-                                    Icon(Icons.Default.Close, "Close", tint = Color.White)
+                                    Icon(Icons.Default.Close, strings.common.close, tint = Color.White)
                                 }
                             }
                         }
@@ -682,14 +727,14 @@ fun App(
                                         ) {
                                             Column(modifier = Modifier.padding(20.dp)) {
                                                 Text(
-                                                    "Hello, I am JARVIS",
+                                                    strings.chat.welcomeTitle,
                                                     color = JarvisTheme.Cyan,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 18.sp
                                                 )
                                                 Spacer(Modifier.height(8.dp))
                                                 Text(
-                                                    "Your AI assistant is ready. Type a message to start.",
+                                                    strings.chat.welcomeSubtitle,
                                                     color = Color.White.copy(alpha = 0.7f),
                                                     fontSize = 14.sp
                                                 )
@@ -711,8 +756,8 @@ fun App(
         if (showClearConfirm) {
             AlertDialog(
                 onDismissRequest = { showClearConfirm = false },
-                title = { Text("Clear chat history?", color = Color.White, fontWeight = FontWeight.Bold) },
-                text = { Text("This action cannot be undone.", color = Color.White.copy(alpha = 0.75f)) },
+                title = { Text(strings.chat.clearChatTitle, color = Color.White, fontWeight = FontWeight.Bold) },
+                text = { Text(strings.chat.clearChatBody, color = Color.White.copy(alpha = 0.75f)) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -721,12 +766,12 @@ fun App(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF1744))
                     ) {
-                        Text("Clear", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(strings.chat.clearChatConfirm, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showClearConfirm = false }) {
-                        Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                        Text(strings.common.cancel, color = Color.White.copy(alpha = 0.7f))
                     }
                 },
                 containerColor = Color(0xFF1C1C2E),
@@ -758,6 +803,7 @@ fun App(
             onHideAlwaysLive = { showAlwaysLive = false }
         )
     }
+    }
 }
 }
 
@@ -787,37 +833,39 @@ private fun AlwaysLiveOverlayHost(
     onSetImmersiveMode: ((Boolean) -> Unit)?,
     onHideAlwaysLive: () -> Unit
 ) {
+    val liveStr = LocalStrings.current.live
     val audioLevel by viewModel.audioLevel.collectAsStateWithLifecycle()
     val isAiSpeaking by viewModel.isAiSpeaking.collectAsStateWithLifecycle()
     val userVoice by viewModel.userVoice.collectAsStateWithLifecycle()
     val userSpeakingHold = userVoice && !isAiSpeaking
 
     val (avatarEmotion, statusText) = remember(
+        liveStr,
         testEmotionOverride, testStatusOverride,
         isTyping, isListening, isAiSpeaking, userSpeakingHold,
         activeToolName, voiceError, messages.size
     ) {
         when {
             testEmotionOverride != null -> {
-                testEmotionOverride to (testStatusOverride ?: "🧪 โหมดทดสอบ [${testEmotionOverride.name}]")
+                testEmotionOverride to (testStatusOverride ?: "${liveStr.statusTestModePrefix}[${testEmotionOverride.name}]")
             }
-            voiceError != null -> AvatarEmotion.ANGRY to "เกิดข้อผิดพลาด: $voiceError"
-            activeToolName != null -> AvatarEmotion.THINKING to "JARVIS กำลังประมวลผล ($activeToolName)..."
+            voiceError != null -> AvatarEmotion.ANGRY to "${liveStr.statusErrorPrefix}$voiceError"
+            activeToolName != null -> AvatarEmotion.THINKING to "${liveStr.statusProcessingPrefix}($activeToolName)..."
             isAiSpeaking -> {
                 val lastMsg = messages.lastOrNull { it.role == "model" }?.content?.lowercase() ?: ""
                 val emo = when {
-                    lastMsg.containsAny("รัก", "ขอบคุณ", "น่ารัก", "love", "appreciate", "ยินดีรับใช้") -> AvatarEmotion.LOVE
-                    lastMsg.containsAny("สำเร็จ", "ดีมาก", "เยี่ยม", "success", "great", "congratulations", "กำไร") -> AvatarEmotion.HAPPY
-                    lastMsg.containsAny("สุดยอด", "ว้าว", "awesome", "amazing", "eureka") -> AvatarEmotion.EXCITED
-                    lastMsg.containsAny("ขอโทษ", "เสียใจ", "sorry", "failed", "ไม่สำเร็จ", "ผิดพลาด") -> AvatarEmotion.SAD
+                    lastMsg.containsAny("รัก", "ขอบคุณ", "น่ารัก", "love", "appreciate", "thank", "谢谢", "喜欢", "cảm ơn", "yêu", "terima kasih", "cinta", "ยินดีรับใช้") -> AvatarEmotion.LOVE
+                    lastMsg.containsAny("สำเร็จ", "ดีมาก", "เยี่ยม", "success", "great", "congratulations", "กำไร", "成功", "太棒", "thành công", "tuyệt", "berhasil", "hebat") -> AvatarEmotion.HAPPY
+                    lastMsg.containsAny("สุดยอด", "ว้าว", "awesome", "amazing", "eureka", "太强", "tuyệt vời", "luar biasa") -> AvatarEmotion.EXCITED
+                    lastMsg.containsAny("ขอโทษ", "เสียใจ", "sorry", "failed", "ไม่สำเร็จ", "ผิดพลาด", "抱歉", "失败", "xin lỗi", "thất bại", "maaf", "gagal") -> AvatarEmotion.SAD
                     else -> AvatarEmotion.SPEAKING
                 }
-                emo to "JARVIS กำลังสนทนา..."
+                emo to liveStr.statusSpeaking
             }
-            isTyping -> AvatarEmotion.THINKING to "JARVIS กำลังคิด..."
-            userSpeakingHold -> AvatarEmotion.LISTENING to "กำลังฟังเสียงคุณ..."
-            isListening -> AvatarEmotion.IDLE to "พร้อมรับฟัง (พูดคุยได้เลย)"
-            else -> AvatarEmotion.IDLE to "พร้อมรับคำสั่ง"
+            isTyping -> AvatarEmotion.THINKING to liveStr.statusThinking
+            userSpeakingHold -> AvatarEmotion.LISTENING to liveStr.statusListeningUser
+            isListening -> AvatarEmotion.IDLE to liveStr.statusReadyToListen
+            else -> AvatarEmotion.IDLE to liveStr.statusReady
         }
     }
 

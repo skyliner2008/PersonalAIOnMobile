@@ -219,7 +219,7 @@ private fun parseBlocks(content: String): List<MsgBlock> {
                     jsonBuf.appendLine(lines[i]); i++
                 }
                 parseChartConfig(jsonBuf.toString())?.let { blocks.add(MsgBlock.ChartBlock(it)) }
-                    ?: run { blocks.add(MsgBlock.TextBlock("(chart block อ่านไม่สำเร็จ)")) }
+                    ?: run { blocks.add(MsgBlock.TextBlock(com.skyliner2008.jarvis.i18n.LocaleManager.strings.chat.chartParseError)) }
             }
             // markdown table row
             trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.count { it == '|' } >= 2 -> {
@@ -518,7 +518,7 @@ private fun ChartCard(
                 MiniChart(config = config, candles = candles, smcResult = smcResult, markers = signalMarkers)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "แตะเพื่อเปิดกราฟเต็มจอ →",
+                    com.skyliner2008.jarvis.i18n.LocalStrings.current.chat.tapToOpenFullChart,
                     color = JarvisTheme.Cyan.copy(alpha = 0.8f),
                     fontSize = 11.sp
                 )
@@ -532,7 +532,7 @@ private fun ChartCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "แตะเพื่อเปิดกราฟเต็มจอ →",
+                    com.skyliner2008.jarvis.i18n.LocalStrings.current.chat.tapToOpenFullChart,
                     color = JarvisTheme.Cyan,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -793,16 +793,18 @@ private fun CardFieldRow(label: String, value: String, valueColor: Color) {
 
 @Composable
 private fun CardSummaryBlock(accent: Color, summary: String) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     Spacer(Modifier.height(8.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(0.3f)))
     Spacer(Modifier.height(8.dp))
-    Text("JARVIS quick-check", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    Text(chatStr.quickCheckLabel, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Text(summary, color = Color.White.copy(0.85f), fontSize = 12.sp, lineHeight = 17.sp)
 }
 
 /** footer ล่างการ์ด — บอก engine เสียงที่พูดจริง (Live 2.5 Native / Live 3.1 / Android TTS) */
 @Composable
 private fun CardVoiceFooter(accent: Color, voice: String) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     Spacer(Modifier.height(8.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(0.2f)))
     Spacer(Modifier.height(6.dp))
@@ -810,7 +812,7 @@ private fun CardVoiceFooter(accent: Color, voice: String) {
         Text("🔊", fontSize = 10.sp)
         Spacer(Modifier.width(4.dp))
         Text(
-            "เสียง: $voice",
+            "${chatStr.voicePrefix}$voice",
             color = Color.White.copy(0.5f),
             fontSize = 10.sp
         )
@@ -820,6 +822,7 @@ private fun CardVoiceFooter(accent: Color, voice: String) {
 /** การ์ดสัญญาณเทรด — เขียว BUY / แดง SELL, แสดงเฉพาะ field ที่จำเป็น (Entry/TP/SL/RR/ATR + เหตุผล) */
 @Composable
 private fun SignalAlertCard3D(meta: AlertCardMeta.Signal) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     val isBuy = meta.side.equals("BUY", ignoreCase = true)
     val accent = if (isBuy) JarvisTheme.Green else JarvisTheme.Red
     AlertCardShell(accent) {
@@ -854,7 +857,7 @@ private fun SignalAlertCard3D(meta: AlertCardMeta.Signal) {
                         )
                     }
                 }
-                Text("กลยุทธ์: ${meta.strategy}", color = Color.White.copy(0.7f), fontSize = 11.sp)
+                Text("${chatStr.strategyPrefix}${meta.strategy}", color = Color.White.copy(0.7f), fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -864,7 +867,7 @@ private fun SignalAlertCard3D(meta: AlertCardMeta.Signal) {
         CardFieldRow("RR", "1:${meta.rr}", accent)
         meta.atr?.let { CardFieldRow("ATR14", it, accent) }
         Spacer(Modifier.height(8.dp))
-        Text("เหตุผล", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(chatStr.reasonLabel, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Text(meta.reason, color = Color.White.copy(0.9f), fontSize = 12.sp, lineHeight = 17.sp)
         meta.summary?.let { CardSummaryBlock(accent, it) }
         meta.voice?.let { CardVoiceFooter(accent, it) }
@@ -874,6 +877,7 @@ private fun SignalAlertCard3D(meta: AlertCardMeta.Signal) {
 /** การ์ดคาดการณ์สัญญาณล่วงหน้า (Pre-Signal) — สไตล์กะทัดรัด แสดงเฉพาะปัจจัยที่เกิด ไม่รกพื้นที่ */
 @Composable
 private fun AnticipationAlertCard3D(meta: AlertCardMeta.Anticipation) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     val isBuy = meta.side.equals("BUY", ignoreCase = true)
     val accent = if (isBuy) JarvisTheme.Green else JarvisTheme.Red
     AlertCardShell(accent) {
@@ -889,8 +893,8 @@ private fun AnticipationAlertCard3D(meta: AlertCardMeta.Anticipation) {
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
-                    if (meta.side.equals("NEUTRAL", ignoreCase = true)) "⏰ เหตุการณ์"
-                    else "⚡ คาดการณ์ ${meta.side.uppercase()}",
+                    if (meta.side.equals("NEUTRAL", ignoreCase = true)) chatStr.eventLabel
+                    else "${chatStr.anticipationPrefix}${meta.side.uppercase()}",
                     color = Color.Black, fontWeight = FontWeight.Bold,
                     fontSize = 11.sp, letterSpacing = 0.5.sp,
                     softWrap = false
@@ -925,7 +929,7 @@ private fun AnticipationAlertCard3D(meta: AlertCardMeta.Anticipation) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "ความเชื่อมั่น",
+                    chatStr.confidenceLabel,
                     color = Color.White.copy(0.65f),
                     fontSize = 11.sp
                 )
@@ -942,7 +946,7 @@ private fun AnticipationAlertCard3D(meta: AlertCardMeta.Anticipation) {
             if (meta.price != "-" && meta.price.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "ราคา",
+                        chatStr.priceLabel,
                         color = Color.White.copy(0.65f),
                         fontSize = 11.sp
                     )
@@ -975,7 +979,7 @@ private fun AnticipationAlertCard3D(meta: AlertCardMeta.Anticipation) {
 
         // แสดงเฉพาะปัจจัยที่เกิด (Triggered Factors Only)
         val factorItems = parseAnticipationFactors(meta.desc)
-        Text("ปัจจัยที่เกิด", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(chatStr.triggeredFactorsLabel, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         if (factorItems.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1009,6 +1013,7 @@ private fun parseAnticipationFactors(desc: String): List<String> {
 /** การ์ดแจ้งเตือนราคาแตะโซนสำคัญ (Keyzone Hit) — สไตล์ 3D Amber */
 @Composable
 private fun KeyzoneAlertCard3D(meta: AlertCardMeta.Keyzone) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     val accent = JarvisTheme.Amber
     AlertCardShell(accent) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1030,15 +1035,15 @@ private fun KeyzoneAlertCard3D(meta: AlertCardMeta.Keyzone) {
             Spacer(Modifier.width(8.dp))
             Column {
                 Text(meta.symbol, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("แตะจุดสำคัญของโครงสร้างตลาด", color = Color.White.copy(0.7f), fontSize = 11.sp)
+                Text(chatStr.marketStructureTouch, color = Color.White.copy(0.7f), fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
         if (meta.price != "-") {
-            CardFieldRow("ราคาปัจจุบัน", meta.price, JarvisTheme.Cyan)
+            CardFieldRow(chatStr.currentPriceLabel, meta.price, JarvisTheme.Cyan)
         }
         Spacer(Modifier.height(6.dp))
-        Text("จุดสำคัญที่แตะ", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(chatStr.keyLevelTouchedLabel, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Text(meta.desc, color = Color.White.copy(0.9f), fontSize = 12.sp, lineHeight = 17.sp)
         meta.mtf?.takeIf { it.isNotBlank() }?.let { mtfText ->
             Spacer(Modifier.height(6.dp))
@@ -1049,7 +1054,7 @@ private fun KeyzoneAlertCard3D(meta: AlertCardMeta.Keyzone) {
                     .padding(8.dp)
             ) {
                 Column {
-                    Text("โครงสร้างตลาด 5 ไทม์เฟรม", color = Color.White.copy(0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(chatStr.fiveTfStructureLabel, color = Color.White.copy(0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(2.dp))
                     Text(mtfText, color = Color.White.copy(0.8f), fontSize = 11.sp, lineHeight = 15.sp)
                 }
@@ -1063,6 +1068,7 @@ private fun KeyzoneAlertCard3D(meta: AlertCardMeta.Keyzone) {
 /** การ์ด alert ทั่วไป (ราคา/indicator/ฯลฯ) — accent cyan, field เฉพาะ เงื่อนไข + ค่าปัจจุบัน + รายละเอียด */
 @Composable
 private fun GenericAlertCard(meta: AlertCardMeta.Generic) {
+    val chatStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chat
     val accent = JarvisTheme.Cyan
     AlertCardShell(accent) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1079,8 +1085,8 @@ private fun GenericAlertCard(meta: AlertCardMeta.Generic) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        CardFieldRow("เงื่อนไข", meta.condition, accent)
-        CardFieldRow("ค่าปัจจุบัน", meta.current, accent)
+        CardFieldRow(chatStr.conditionLabel, meta.condition, accent)
+        CardFieldRow(chatStr.currentValueLabel, meta.current, accent)
         if (!meta.summary.isNullOrBlank()) {
             CardSummaryBlock(accent, meta.summary)
         } else if (!meta.rawContent.isNullOrBlank()) {

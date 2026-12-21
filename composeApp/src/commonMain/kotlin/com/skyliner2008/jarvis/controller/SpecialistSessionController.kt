@@ -359,13 +359,11 @@ class SpecialistSessionController(
             scope.launch(Dispatchers.IO) {
                 val result = runCatching {
                     summarizer(
-                        "นี่คือบันทึกคำต่อคำจากการประชุม โปรดสรุปเป็นภาษาไทยในรูปแบบ markdown:\n" +
-                            "1. สรุปย่อ 3-5 บรรทัด\n2. ประเด็นสำคัญเป็นหัวข้อ\n3. สิ่งที่ต้องทำต่อ (ใครทำอะไร ถ้าระบุได้)\n4. คำถาม/ข้อสงสัยที่ยังค้าง\n\n" +
-                            "บันทึก:\n$transcript"
+                        com.skyliner2008.jarvis.i18n.LocaleManager.resolved.meetingSummaryPrompt(transcript)
                     )
                 }.getOrElse { e ->
                     logError("Specialist", "สรุปการประชุมไม่สำเร็จ: ${e.message}", e)
-                    "⚠️ สรุปอัตโนมัติไม่สำเร็จ: ${e.message}"
+                    "⚠️ ${com.skyliner2008.jarvis.i18n.LocaleManager.strings.common.errorPrefix}${e.message}"
                 }
                 logDebug("Specialist", "📝 Summary ready (${result.length} chars from ${transcript.length} chars)")
                 _summary.value = result
@@ -382,7 +380,7 @@ class SpecialistSessionController(
                 )
             }
         } else {
-            pushToChat("🌐 **บันทึกการแปลภาษา**\n\n$transcript")
+            pushToChat("${com.skyliner2008.jarvis.i18n.LocaleManager.strings.specialist.translationLogHeader}\n\n$transcript")
         }
     }
 

@@ -65,6 +65,9 @@ internal fun TerminalConnectionTab(
     onStartClient: () -> Unit,
     onStopClient: () -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val tr = allStr.trading
+    val common = allStr.common
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Endpoint + connect toggle
         Card(
@@ -73,12 +76,12 @@ internal fun TerminalConnectionTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Bridge Endpoint", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(tr.bridgeEndpoint, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     JarvisTextField(
                         value = endpointInput,
                         onValueChange = onEndpointChange,
-                        label = "Base URL",
+                        label = tr.baseUrl,
                         modifier = Modifier.weight(1f)
                     )
                     Button(
@@ -97,7 +100,7 @@ internal fun TerminalConnectionTab(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            if (isConnected) "Disconnect" else "Connect",
+                            if (isConnected) tr.disconnectBtn else tr.connectBtn,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -114,25 +117,25 @@ internal fun TerminalConnectionTab(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("MT5 Clients", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+                    Text(tr.mt5Clients, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
                     IconButton(onClick = onRefreshClients, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Default.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = common.refresh,
                             tint = if (clientsLoading) JarvisTheme.Cyan.copy(alpha = 0.5f) else JarvisTheme.Cyan,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                     IconButton(onClick = onStartClient, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = "Start", tint = BuyGreen, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.PlayArrow, contentDescription = common.start, tint = BuyGreen, modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = onStopClient, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Stop, contentDescription = "Stop", tint = SellRed, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Stop, contentDescription = common.stop, tint = SellRed, modifier = Modifier.size(20.dp))
                     }
                 }
                 if (clients.isEmpty()) {
                     Text(
-                        if (clientsLoading) "Scanning..." else "No MT5 client found",
+                        if (clientsLoading) common.loading else "—",
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = 12.sp
                     )
@@ -158,9 +161,9 @@ internal fun TerminalConnectionTab(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Terminal, contentDescription = null, tint = JarvisTheme.Cyan, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Server Terminal", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.serverTerminal, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("${terminalFeed.size} lines", color = Color.White.copy(alpha = 0.45f), fontSize = 10.sp)
+                    Text("${terminalFeed.size}${tr.linesSuffix}", color = Color.White.copy(alpha = 0.45f), fontSize = 10.sp)
                 }
                 Surface(
                     color = TerminalSurface,
@@ -172,7 +175,7 @@ internal fun TerminalConnectionTab(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("No server output yet", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
+                            Text(tr.noServerOutput, color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
                         }
                     } else {
                         LazyColumn(

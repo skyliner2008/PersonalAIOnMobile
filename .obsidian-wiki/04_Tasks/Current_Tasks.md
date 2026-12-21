@@ -22,6 +22,12 @@
 
 ## ✅ Recently Completed (ตุลาคม – ธันวาคม 2026)
 
+### 2026-12-21: Multi-Language UI & AI Sync (TH / EN / ZH / VI / ID + Auto)
+- [x] **KMP i18n Architecture (`commonMain` / `androidMain` / `iosMain`)**: สร้าง `SystemLocale` (`expect/actual`), `AppLanguage` (5 ภาษา + `SYSTEM` auto-detect), `AppStrings` (13 หมวด), `LocaleManager` (`LocalStrings` / `ProvideAppStrings`), และ string packs ครบ 5 ภาษา (`StringsTh`, `StringsEn`, `StringsZh`, `StringsVi`, `StringsId`) พร้อมบันทึกใน SQLite `AppSetting("app_language")`
+- [x] **1-Tap Language Switcher & Full UI Coverage (26 ไฟล์)**: เพิ่มปุ่มธงชาติ `DropdownMenu` บน `JarvisTopBar` และการ์ดเลือกภาษาด้านบนสุดของ `SettingsDialog` สลับภาษาทันทีโดยไม่ต้องรีสตาร์ท ครอบคลุม Chat, Settings, Permissions (`MainActivity`), Live, Avatar, Drive, Vision, Meeting, Translate (14 ภาษา), Automation, Backtest, Charts (5 locales), Tools, MT5 Terminal (6 tabs + dialogs) และ Auto-Trading
+- [x] **AI, Live Voice, Alerts, TTS & Chart Sync**: ซิงก์ภาษาข้าม `JarvisPersona` (Chat/External/Live/Pet), `JarvisViewModel` (auto-reconnect Live session + localized greetings), `SpecialistSessionController` (Meeting summary), `TradingAlertEvaluator`, `LiveVoiceAlertEngine` (Android TTS locale + Live alert prompt), และ `ChartController`
+- [x] **Unit Tests & Wiki (`I18nTest.kt`, `[[I18n_MultiLanguage]]`)**: 708 passed / 0 failed (100 suites), Debug APK build ผ่าน (`162.86 MB`)
+
 ### 2026-12-21: Full Project Review, Gemini 4 Free-Tier Super-Stack & Hardening
 - [x] **Gemini 4 Free Tier Super-Stack (`ModelConfig`, `LiveWorker`, `LiveSpecialistService`, `LiveGeminiService`, `GeminiService`, `GeminiEmbeddingProvider`, `GeminiLlmProvider`, `GeminiDecisionClient`)**:
   - อัปเกรด Live Voice หลักเป็น `gemini-4-live` (Fast Default Mode, ∞ RPD/RPM, >3× faster TTFA) พร้อม one-time auto-upgrade (`live_model_upgraded_2026_12_21`)
@@ -59,6 +65,7 @@
 ## 📎 Related Docs
 - [[index]] — Wiki Home
 - [[Model_Policy_Free_Tier]] — นโยบายโมเดล Gemini 4 Free Tier
+- [[I18n_MultiLanguage]] — ระบบหลายภาษา (5 ภาษา + Auto + AI Sync)
 - [[Avatar_Mode]] — ระบบ Avatar & Vision
 - [[App_Review_Checklist]] — เช็คลิสต์ 15 หมวดของแอปมือถือ
 - [[log]] — บันทึก Changelog ล่าสุด

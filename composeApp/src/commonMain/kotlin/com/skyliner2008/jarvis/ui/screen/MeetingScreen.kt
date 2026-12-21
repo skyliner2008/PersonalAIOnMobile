@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import com.skyliner2008.jarvis.data.MeetingRecord
 import com.skyliner2008.jarvis.controller.SpecialistSessionController
 import com.skyliner2008.jarvis.data.LiveSpecialistService
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
 import kotlinx.datetime.toLocalDateTime
 
@@ -75,6 +76,9 @@ fun MeetingScreen(
     controller: SpecialistSessionController,
     onClose: () -> Unit
 ) {
+    val allStrings = LocalStrings.current
+    val sp = allStrings.specialist
+    val common = allStrings.common
     val segments by controller.segments.collectAsState()
     val state by controller.state.collectAsState()
     val isPaused by controller.isPaused.collectAsState()
@@ -121,7 +125,7 @@ fun MeetingScreen(
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("🎙️ บันทึกการประชุม", color = JarvisTheme.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(sp.meetingTitle, color = JarvisTheme.Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Text(formatElapsed(elapsed), color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
         }
@@ -131,9 +135,9 @@ fun MeetingScreen(
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            MeetingTab("ประชุม", selected = tab == 0, modifier = Modifier.weight(1f)) { tab = 0 }
+            MeetingTab(sp.tabMeeting, selected = tab == 0, modifier = Modifier.weight(1f)) { tab = 0 }
             MeetingTab(
-                if (records.isEmpty()) "สรุปประชุม" else "สรุปประชุม (${records.size})",
+                if (records.isEmpty()) sp.tabSummaries else "${sp.tabSummaries} (${records.size})",
                 selected = tab == 1,
                 modifier = Modifier.weight(1f)
             ) { tab = 1 }
@@ -160,13 +164,13 @@ fun MeetingScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), color = JarvisTheme.Cyan, strokeWidth = 2.dp)
                 Spacer(Modifier.size(8.dp))
-                Text("กำลังสรุปการประชุม…", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                Text(sp.summarizingMeeting, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             }
         }
 
         // ── ส่วนบน: บทประชุม ──────────────────────────────────────
         Spacer(Modifier.height(10.dp))
-        Text("บทประชุม", color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(sp.transcriptHeader, color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Box(
             modifier = Modifier
@@ -179,7 +183,7 @@ fun MeetingScreen(
         ) {
             if (meetingLines.isEmpty()) {
                 Text(
-                    "ยังไม่มีข้อความ — กดเริ่มบันทึกแล้วพูดได้เลย\n(ถอดเสียงสดหลายภาษา แต่ยังแยกเสียงผู้พูดไม่ได้)",
+                    sp.meetingEmptyHint,
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 14.sp
                 )
@@ -202,10 +206,10 @@ fun MeetingScreen(
         // ── ส่วนล่าง: แชทกับผู้ช่วย ────────────────────────────────
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ถามผู้ช่วย", color = JarvisTheme.Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(sp.askAssistantHeader, color = JarvisTheme.Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(6.dp))
             Text(
-                "ผู้ช่วยเห็นบทประชุมทั้งหมด",
+                sp.assistantSeesAll,
                 color = Color.White.copy(alpha = 0.45f),
                 fontSize = 11.sp
             )
@@ -222,8 +226,7 @@ fun MeetingScreen(
         ) {
             if (assistantLines.isEmpty()) {
                 Text(
-                    "พิมพ์คำถามแล้วกดส่ง (ตอบเป็นข้อความ บันทึกยังเดินต่อ)\n" +
-                        "หรือกดปุ่มไมค์เพื่อถามด้วยเสียง — ระบบจะพักบันทึกให้อัตโนมัติ",
+                    sp.askTypingHint + sp.askVoiceHint,
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 13.sp
                 )
@@ -242,7 +245,7 @@ fun MeetingScreen(
                                 .padding(10.dp)
                         ) {
                             Text(
-                                if (isQuestion) "คุณ" else "🤖 ผู้ช่วย",
+                                if (isQuestion) sp.youLabel else sp.assistantLabel,
                                 color = if (isQuestion) Color.White.copy(alpha = 0.6f) else JarvisTheme.Purple,
                                 fontSize = 11.sp
                             )
@@ -266,13 +269,13 @@ fun MeetingScreen(
                         .padding(12.dp)
                 ) {
                     Text(
-                        "🎤 กำลังคุยกับผู้ช่วยด้วยเสียง — บันทึกการประชุมพักอยู่",
+                        sp.voiceAskActiveTitle,
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "ถามต่อด้วยเสียงได้เรื่อยๆ ผู้ช่วยใช้เครื่องมือได้ครบ กดเลิกพักเมื่อจะกลับไปบันทึกต่อ",
+                        sp.voiceAskActiveHint,
                         color = Color.White.copy(alpha = 0.75f),
                         fontSize = 12.sp
                     )
@@ -282,7 +285,7 @@ fun MeetingScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Green),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("▶ เลิกพัก — กลับไปบันทึกประชุมต่อ", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
+                        Text(sp.resumeRecordingBtn, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -292,7 +295,7 @@ fun MeetingScreen(
                         onValueChange = { question = it },
                         modifier = Modifier.weight(1f),
                         placeholder = {
-                            Text("ถามผู้ช่วยเกี่ยวกับสิ่งที่ประชุมอยู่", fontSize = 13.sp)
+                            Text(sp.askInputPlaceholder, fontSize = 13.sp)
                         },
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
@@ -314,7 +317,7 @@ fun MeetingScreen(
                         if (isAsking) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.Send, "ส่งคำถาม", tint = Color.White)
+                            Icon(Icons.Default.Send, sp.sendQuestion, tint = Color.White)
                         }
                     }
                     Spacer(Modifier.size(6.dp))
@@ -328,7 +331,7 @@ fun MeetingScreen(
                         modifier = Modifier.clip(CircleShape),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = JarvisTheme.Cyan)
                     ) {
-                        Icon(Icons.Default.Mic, "ถามด้วยเสียง (พักบันทึกอัตโนมัติ)", tint = JarvisTheme.Dark)
+                        Icon(Icons.Default.Mic, sp.voiceAskTooltip, tint = JarvisTheme.Dark)
                     }
                 }
             }
@@ -341,7 +344,7 @@ fun MeetingScreen(
                     onClick = { controller.startMeeting() },
                     colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan),
                     modifier = Modifier.weight(1f)
-                ) { Text("● เริ่มบันทึก", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold) }
+                ) { Text(sp.startRecording, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold) }
             } else {
                 Button(
                     onClick = { if (isPaused) controller.resume() else controller.pause() },
@@ -352,7 +355,7 @@ fun MeetingScreen(
                     ),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (isPaused) "▶ พูดต่อ" else "❚❚ พัก", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
+                    Text(if (isPaused) sp.resumeBtn else sp.pauseBtn, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = {
@@ -365,7 +368,7 @@ fun MeetingScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Stop, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("หยุดและสรุป", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(sp.stopAndSummarize, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -373,7 +376,7 @@ fun MeetingScreen(
                 if (voiceAsk) controller.endVoiceAsk()
                 controller.stop(summarize = false)
                 onClose()
-            }) { Text("ปิด", color = Color.White.copy(alpha = 0.8f)) }
+            }) { Text(common.close, color = Color.White.copy(alpha = 0.8f)) }
         }
     }
 }
@@ -385,14 +388,15 @@ internal fun StatusLine(
     running: Boolean,
     level: Float
 ) {
+    val sp = LocalStrings.current.specialist
     val (text, color) = when {
-        !running -> "พร้อมเริ่ม" to Color.White.copy(alpha = 0.6f)
-        isPaused -> "พักอยู่ — ไมค์หยุดส่งเสียงชั่วคราว" to JarvisTheme.Amber
-        state is LiveSpecialistService.State.Connecting -> "กำลังเชื่อมต่อ…" to JarvisTheme.Cyan
-        state is LiveSpecialistService.State.Rotating -> "ต่อ session ใหม่ (ครบ 8 นาที) …" to JarvisTheme.Cyan
-        state is LiveSpecialistService.State.Listening -> "กำลังฟังและถอดเสียง" to JarvisTheme.Green
-        state is LiveSpecialistService.State.Error -> "ขัดข้อง: ${state.message}" to JarvisTheme.Red
-        else -> "หยุดแล้ว" to Color.White.copy(alpha = 0.6f)
+        !running -> sp.statusReady to Color.White.copy(alpha = 0.6f)
+        isPaused -> sp.statusPaused to JarvisTheme.Amber
+        state is LiveSpecialistService.State.Connecting -> sp.statusConnecting to JarvisTheme.Cyan
+        state is LiveSpecialistService.State.Rotating -> sp.statusReconnecting to JarvisTheme.Cyan
+        state is LiveSpecialistService.State.Listening -> sp.statusListening to JarvisTheme.Green
+        state is LiveSpecialistService.State.Error -> "${sp.statusErrorPrefix}${state.message}" to JarvisTheme.Red
+        else -> sp.statusStopped to Color.White.copy(alpha = 0.6f)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -464,6 +468,9 @@ private fun ColumnScope.MeetingRecordsPane(
     onDelete: (Long) -> Unit,
     onClose: () -> Unit
 ) {
+    val allStrings = LocalStrings.current
+    val sp = allStrings.specialist
+    val common = allStrings.common
     var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
 
     Spacer(Modifier.height(10.dp))
@@ -478,7 +485,7 @@ private fun ColumnScope.MeetingRecordsPane(
     ) {
         if (records.isEmpty()) {
             Text(
-                "ยังไม่มีบันทึกที่สรุปไว้\nกดหยุดและสรุปหลังประชุม แล้วสรุปจะมาอยู่ที่นี่",
+                sp.noSummariesYet,
                 color = Color.White.copy(alpha = 0.45f),
                 fontSize = 14.sp
             )
@@ -495,7 +502,7 @@ private fun ColumnScope.MeetingRecordsPane(
                     ) {
                         Text(record.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "ยาว ${formatElapsed(record.durationMs)} • สรุป ${record.summary.length} ตัวอักษร",
+                            "${sp.durationPrefix}${formatElapsed(record.durationMs)}${sp.summaryCharsPrefix}${record.summary.length}${sp.summaryCharsSuffix}",
                             color = Color.White.copy(alpha = 0.5f),
                             fontSize = 11.sp
                         )
@@ -505,14 +512,14 @@ private fun ColumnScope.MeetingRecordsPane(
                                 onClick = { onPlay(record.id) },
                                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Green),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) { Text("▶ เล่น", color = JarvisTheme.Dark, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                            ) { Text(sp.playBtn, color = JarvisTheme.Dark, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                             Button(
                                 onClick = { onOpen(record.id) },
                                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    if (opened) "ปิดอ่าน" else "อ่าน",
+                                    if (opened) sp.closeReadBtn else sp.readBtn,
                                     color = JarvisTheme.Dark,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -529,7 +536,7 @@ private fun ColumnScope.MeetingRecordsPane(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    if (confirmDeleteId == record.id) "ยืนยันลบ?" else "ลบ",
+                                    if (confirmDeleteId == record.id) sp.confirmDeleteBtn else common.delete,
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -541,7 +548,7 @@ private fun ColumnScope.MeetingRecordsPane(
                             Text(record.summary, color = Color.White, fontSize = 14.sp)
                             if (record.transcript.isNotBlank()) {
                                 Spacer(Modifier.height(10.dp))
-                                Text("บันทึกคำต่อคำ", color = JarvisTheme.Cyan.copy(alpha = 0.7f), fontSize = 11.sp)
+                                Text(sp.verbatimHeader, color = JarvisTheme.Cyan.copy(alpha = 0.7f), fontSize = 11.sp)
                                 Text(record.transcript, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
                             }
                         }
@@ -554,8 +561,8 @@ private fun ColumnScope.MeetingRecordsPane(
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(onClick = onStopPlay, modifier = Modifier.weight(1f)) {
-            Text("■ หยุดอ่าน", color = Color.White.copy(alpha = 0.8f))
+            Text(sp.stopReadingBtn, color = Color.White.copy(alpha = 0.8f))
         }
-        OutlinedButton(onClick = onClose) { Text("ปิด", color = Color.White.copy(alpha = 0.8f)) }
+        OutlinedButton(onClick = onClose) { Text(common.close, color = Color.White.copy(alpha = 0.8f)) }
     }
 }

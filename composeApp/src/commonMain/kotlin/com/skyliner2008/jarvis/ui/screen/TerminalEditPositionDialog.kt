@@ -33,6 +33,9 @@ internal fun EditPositionDialog(
     onDismiss: () -> Unit,
     onSave: (sl: String, tp: String) -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val tr = allStr.trading
+    val common = allStr.common
     val initialSl = if (target.sl > 0.0) formatPrice(target.sl) else ""
     val initialTp = if (target.tp > 0.0) formatPrice(target.tp) else ""
     var slInput by remember { mutableStateOf(initialSl) }
@@ -45,7 +48,7 @@ internal fun EditPositionDialog(
         textContentColor = Color.White.copy(alpha = 0.9f),
         title = {
             Text(
-                "Edit SL / TP — ${target.symbol} #${target.ticket}",
+                "${tr.editPositionTitle} — ${target.symbol} #${target.ticket}",
                 color = JarvisTheme.Cyan,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
@@ -54,14 +57,14 @@ internal fun EditPositionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniLabel(modifier = Modifier.weight(1f), label = "Side", value = target.side.ifBlank { "-" })
-                    MiniLabel(modifier = Modifier.weight(1f), label = "Open", value = formatPrice(target.priceOpen))
-                    MiniLabel(modifier = Modifier.weight(1f), label = "Now", value = formatPrice(target.priceCurrent))
+                    MiniLabel(modifier = Modifier.weight(1f), label = tr.side, value = target.side.ifBlank { "-" })
+                    MiniLabel(modifier = Modifier.weight(1f), label = tr.openPrice, value = formatPrice(target.priceOpen))
+                    MiniLabel(modifier = Modifier.weight(1f), label = tr.nowPrice, value = formatPrice(target.priceCurrent))
                 }
                 OutlinedTextField(
                     value = slInput,
                     onValueChange = { slInput = it },
-                    label = { Text("Stop Loss (ราคา)", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp) },
+                    label = { Text(tr.stopLossPrice, color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
@@ -75,7 +78,7 @@ internal fun EditPositionDialog(
                 OutlinedTextField(
                     value = tpInput,
                     onValueChange = { tpInput = it },
-                    label = { Text("Take Profit (ราคา)", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp) },
+                    label = { Text(tr.takeProfitPrice, color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
@@ -87,7 +90,7 @@ internal fun EditPositionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "ปล่อยว่างเพื่อคงค่าเดิมใน MT5",
+                    tr.keepBlankHint,
                     color = Color.White.copy(alpha = 0.5f),
                     fontSize = 10.sp
                 )
@@ -100,11 +103,11 @@ internal fun EditPositionDialog(
                     containerColor = JarvisTheme.Cyan,
                     contentColor = Color.Black
                 )
-            ) { Text("Save", fontWeight = FontWeight.Bold) }
+            ) { Text(common.save, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                Text(common.cancel, color = Color.White.copy(alpha = 0.7f))
             }
         }
     )

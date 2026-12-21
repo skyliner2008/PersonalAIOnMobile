@@ -88,6 +88,23 @@ internal class LiveVoiceAlertEngine(
         val summary: String?
     )
 
+    private fun resolvedAppLanguage(): com.skyliner2008.jarvis.i18n.AppLanguage {
+        val code = setting("app_language")
+        return if (code.isBlank()) com.skyliner2008.jarvis.i18n.LocaleManager.resolved
+        else com.skyliner2008.jarvis.i18n.AppLanguage.fromCode(code).resolve()
+    }
+
+    private fun applyTtsLocale() {
+        val lang = resolvedAppLanguage()
+        val targetLocale = Locale.forLanguageTag(lang.bcp47)
+        val avail = tts?.setLanguage(targetLocale)
+        if (avail == android.speech.tts.TextToSpeech.LANG_MISSING_DATA ||
+            avail == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED
+        ) {
+            tts?.language = Locale.getDefault()
+        }
+    }
+
     private fun initTts() {
         try {
             tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
@@ -102,12 +119,7 @@ internal class LiveVoiceAlertEngine(
                     } catch (e: Exception) {
                         logError("AutomationService", "Failed to set AudioAttributes: ${e.message}", e)
                     }
-                    val avail = tts?.setLanguage(java.util.Locale("th", "TH"))
-                    if (avail == android.speech.tts.TextToSpeech.LANG_MISSING_DATA ||
-                        avail == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED
-                    ) {
-                        tts?.language = java.util.Locale.getDefault()
-                    }
+                    applyTtsLocale()
                 }
             }
         } catch (e: Exception) {
@@ -131,6 +143,7 @@ internal class LiveVoiceAlertEngine(
             return
         }
         try {
+            applyTtsLocale()
             val params = android.os.Bundle().apply {
                 putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
             }
@@ -294,14 +307,7 @@ internal class LiveVoiceAlertEngine(
         // (เดิมเปิด WebSocket Live เส้นที่สอง + AudioTrack แยก หรือ Android TTS → ไมค์ของ session หลักได้ยิน
         //  แล้ว AI ตอบซ้อน/ตัดคำตอบตัวเอง และเสียโควตาเพิ่มอีก session)
         if (full.isNotBlank() && com.skyliner2008.jarvis.ai.LiveSessionBridge.isActive()) {
-            val prompt = if (liveSummary) {
-                "[SYSTEM][แจ้งเตือนสัญญาณเทรด] ข้อมูล: $full\n" +
-                    "โปรดพูดแจ้งผู้ใช้เป็นภาษาไทย 1-2 ประโยค ระบุ Signal/ทิศทาง และ Entry/SL/TP เท่าที่มีในข้อมูล " +
-                    "ห้ามเดาหรือเพิ่มตัวเลข ห้ามใช้ markdown (การ์ดรายละเอียดลงแชทแล้ว)"
-            } else {
-                "[SYSTEM][แจ้งเตือน] $full\nโปรดแจ้งผู้ใช้สั้นๆ 1-2 ประโยคอย่างเป็นธรรมชาติ ห้ามใช้ markdown " +
-                    "เรียกสินทรัพย์ตามชื่อในข้อความนี้เท่านั้น ห้ามเอาสินทรัพย์จากบทสนทนาก่อนหน้ามาใส่"
-            }
+            val prompt = resolvedAppLanguage().activeLiveAlertPrompt(full, liveSummary)
             val delivered = com.skyliner2008.jarvis.ai.LiveSessionBridge.deliver(prompt)
             if (delivered) {
                 logDebug("AutomationService", "🔊 → delivered through active Live session (no second session)")
@@ -505,25 +511,16 @@ internal class LiveVoiceAlertEngine(
                                 "key=…${apiKey.takeLast(4)} timeout=${liveVoiceSessionTimeoutMs}ms"
                         )
                         val isLive31 = model.contains("3.1-flash-live")
+                        val appLang = resolvedAppLanguage()
                         val setup = LiveSetupMessage(setup = LiveSetup(
                             model = if (model.startsWith("models/")) model else "models/$model",
                             outputAudioTranscription = JsonObject(emptyMap()),
                             systemInstruction = LiveSystemInstruction(parts = listOf(
                                 LivePart(text = com.skyliner2008.jarvis.ai.JarvisPersona.CORE_IDENTITY),
                                 LivePart(text = if (liveSummary) {
-                                    """
-                                    [LIVE SIGNAL ALERT MODE]
-                                    คุณกำลังทำหน้าที่เป็นเสียงแจ้งเตือนสัญญาณเทรดของ JARVIS ไม่ใช่นักวิเคราะห์แบบเต็มรูปแบบ
-                                    วิเคราะห์ payload ที่ผู้ใช้ส่งมาแล้วพูดสรุปเป็นภาษาไทยให้กระชับ ชัดเจน และฟังจบเร็ว
-                                    จำกัดคำตอบให้กระชับ: 1-2 ประโยค ประมาณ 25-40 คำ พูดสรุปให้จบประโยคอย่างสมบูรณ์ และลงท้ายด้วย ค่ะ เสมอ เพื่อให้เสียงแจ้งเตือนชัดเจนและเป็นธรรมชาติ
-                                    ต้องกล่าวให้ครบเท่าที่ข้อมูลมี: Signal/Strategy และ Entry/SL/TP; ถ้าข้อมูลยาวเกิน ให้ตัด Context/Risk ก่อน แต่ห้ามตัดราคาและทิศทาง
-                                    หากข้อมูลไม่ครบ ให้พูดเฉพาะข้อมูลที่มี ห้ามเดา ห้ามเพิ่มราคา อินดิเคเตอร์ ข่าว หรือเหตุการณ์ตลาด
-                                    ห้ามรับประกันผลกำไร ไม่ต้องอธิบายเหตุผลเชิงลึก ไม่ต้องมีคำเกริ่น คำลงท้าย หรือคำเชิญให้ทำสิ่งอื่น
-                                    จบคำตอบทันทีหลังข้อมูลสำคัญครบ
-                                    พูดเป็นภาษาพูดต่อเนื่อง ไม่มี Markdown ไม่มีตาราง ไม่มี bullet และไม่พูดถึงกระบวนการคิดภายใน
-                                    """.trimIndent()
+                                    appLang.liveSignalAlertSystemPrompt()
                                 } else {
-                                    "[STRICT] หน้าที่ตอนนี้คืออ่านข้อความแจ้งเตือนที่ได้รับออกเสียงเป็นภาษาไทยตรงๆ ด้วยน้ำเสียงและบุคลิกข้างต้น ห้ามเพิ่มเติม ห้ามตอบโต้ ห้ามเรียกเครื่องมือ"
+                                    appLang.liveReadAlertSystemPrompt()
                                 })
                             )),
                             generationConfig = LiveGenerationConfig(

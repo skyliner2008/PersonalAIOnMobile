@@ -580,65 +580,46 @@ fun AlwaysLiveScreen(
     )
 
     // Emotion status text
+    val liveStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.live
     val emotionText = activeAvatarState.statusText ?: when (activeAvatarState.emotion) {
-        AvatarEmotion.IDLE -> "พร้อมรับคำสั่ง (Ready)"
-        AvatarEmotion.LISTENING -> "กำลังฟัง... (Listening)"
-        AvatarEmotion.THINKING -> "กำลังประมวลผล... (Thinking)"
-        AvatarEmotion.SPEAKING -> "กำลังสนทนา... (Speaking)"
-        AvatarEmotion.HAPPY -> "ยินดีให้บริการ 😊"
-        AvatarEmotion.WINK -> "แอบขยิบตาให้คุณน้า 😉"
-        AvatarEmotion.SAD -> "ต้องการความช่วยเหลือไหมคะ 😢"
-        AvatarEmotion.ANGRY -> "ตรวจพบปัญหา 😤"
-        AvatarEmotion.ENRAGED -> "โกรธจัด สู้กลับแล้วนะ! 😡💥"
-        AvatarEmotion.CONFUSED -> "สงสัยจังเลยน้าา ❓"
-        AvatarEmotion.LOVE -> "พร้อมดูแลคุณเสมอ 💕"
-        AvatarEmotion.SLEEPING -> "โหมดสแตนด์บาย 💤"
-        AvatarEmotion.EXCITED -> "ยอดเยี่ยมมาก! 🎉"
-        AvatarEmotion.POUT -> "งอนนิดๆ แล้วน้า 😤"
-        AvatarEmotion.DIZZY -> "ตาลาย เวียนหัวจังง @_@"
-        AvatarEmotion.SURPRISED -> "ตกใจหมดเลยย! 😱"
-        AvatarEmotion.BORED -> "เบื่อจังเลยย 😑"
-        AvatarEmotion.DEAD -> "สลบ/หมดแรงแล้วว X X"
-        AvatarEmotion.LAUGHING -> "ฮ่าๆ มีความสุขจังเลยย > <"
-        AvatarEmotion.MUSIC -> "กำลังฟังเพลงเพลินๆ 🎧"
-        AvatarEmotion.VR_MODE -> "โลกเสมือนจริง VR 🥽"
-        AvatarEmotion.DIVING -> "กำลังดำน้ำบุ๋งๆ 🤿"
-        AvatarEmotion.EVIL -> "แสบซนตัวร้าย คิคิ 😈"
-        AvatarEmotion.FOCUSED -> "กำลังตั้งใจสแกนข้อมูล 🎯"
-        AvatarEmotion.SHY -> "เขินจังเลยย ///"
-        AvatarEmotion.DISGUSTED -> "แหวะ ไม่ชอบเลยย 🗑️"
-        AvatarEmotion.CAMERA_MODE -> "ยิ้มหน่อยน้า 1 2 3 แชะ! 📷"
-        AvatarEmotion.EATING -> "หม่ำๆ เบอร์เกอร์อร่อยจัง 🍔"
-        AvatarEmotion.DRINKING -> "สดชื่นจัง ชนแก้ว! 🍺"
-        // ─── 30 Additional Moodset ───
-        AvatarEmotion.PUZZLED -> "สับสนจังเลยน้าา คลื่นมึนงง ~ ~ ❓"
-        AvatarEmotion.SICK -> "ไม่สบายจังเลย วัดไข้แป๊บน้า 🌡️"
-        AvatarEmotion.RICH -> "รวยเปย์หนักมาก รวยไม่ไหวแล้ว 💰✨"
-        AvatarEmotion.CRYING -> "ฮือออ ร้องไห้หนักมากก 😭"
-        AvatarEmotion.READING -> "กำลังอ่านหนังสือหาความรู้ 📖🤓"
-        AvatarEmotion.GAMING -> "เล่นเกมมันส์มาก GG WP! 🎮🎧"
-        AvatarEmotion.TRAVELING -> "ออกเดินทางท่องเที่ยวกันเถอะ ✈️🎒"
-        AvatarEmotion.WORKING -> "กำลังตั้งใจทำงานอยู่น้า 💻☕"
-        AvatarEmotion.COLD -> "หนาวจนสั่นสะท้านแล้วว 🥶❄️"
-        AvatarEmotion.HOT -> "ร้อนตับแตก เหงื่อไหลเป็นน้ำ 🥵☀️"
-        AvatarEmotion.DETECTIVE -> "มีความลับอะไรนะ ขอสืบหน่อย 🕵️‍♂️🔍"
-        AvatarEmotion.COOKING -> "พร้อมทำอาหารอร่อยๆ ให้ทาน 👨‍🍳🍳"
-        AvatarEmotion.ART_MODE -> "ปลดปล่อยพลังศิลปิน วาดรูปกัน 🎨🧑‍🎨"
-        AvatarEmotion.SPACE -> "ท่องอวกาศสู่อนาคตอันไกลโพ้น 🚀🧑‍🚀"
-        AvatarEmotion.PARTY -> "ปาร์ตี้เฉลิมฉลองกัน เย้! 🥳🎊"
-        AvatarEmotion.DREAMING -> "กำลังฝันหวานอยู่น้าา ☁️🌙"
-        AvatarEmotion.EXHAUSTED -> "หมดแรง ร่างทองไม่ไหวแล้ว 🫠😵"
-        AvatarEmotion.ELECTRIC -> "พลังงานไฟฟ้าชาร์จเต็มพิกัด ⚡🔋"
-        AvatarEmotion.SNEAKY -> "แอบย่องเงียบๆ ไม่มีใครเห็น 🦹‍♂️🤫"
-        AvatarEmotion.HERO -> "ซูเปอร์ฮีโร่มาช่วยแล้ว! 🦸‍♂️✨"
-        AvatarEmotion.GLITCHED -> "ระบบขัดข้อง ดิจิทัลกลิตช์ 👾⚡"
-        AvatarEmotion.MAGIC -> "ร่ายเวทมนตร์ปิ๊งๆ เพี้ยง! 🧙‍♂️🪄"
-        AvatarEmotion.SPORTY -> "ออกกำลังกาย สุขภาพแข็งแรง 🏀🏃"
-        AvatarEmotion.SCIENTIST -> "กำลังทดลองสูตรลับในห้องแล็บ 🧪🔬"
-        AvatarEmotion.SCARED -> "กลัวจังเลย ช่วยด้วยย 👻😱"
-        AvatarEmotion.WARRIOR -> "นักรบพร้อมประจัญบาน! ⚔️🛡️"
-        AvatarEmotion.LOW_BATTERY -> "แบตเตอรี่ใกล้หมด ช่วยชาร์จผมที 🪫⚠️"
-        AvatarEmotion.ROMANTIC -> "โรแมนติก คาบดอกกุหลาบมาให้คุณ 🌹💋"
+        AvatarEmotion.IDLE -> liveStr.emotionReady
+        AvatarEmotion.LISTENING -> liveStr.emotionListening
+        AvatarEmotion.THINKING -> liveStr.emotionThinking
+        AvatarEmotion.SPEAKING -> liveStr.emotionSpeaking
+        AvatarEmotion.HAPPY -> liveStr.emotionHappy
+        AvatarEmotion.WINK -> liveStr.emotionWink
+        AvatarEmotion.SAD -> liveStr.emotionSad
+        AvatarEmotion.ANGRY -> liveStr.emotionAngry
+        AvatarEmotion.ENRAGED -> liveStr.emotionFurious
+        AvatarEmotion.CONFUSED -> liveStr.emotionQuestion
+        AvatarEmotion.LOVE -> liveStr.emotionLove
+        AvatarEmotion.SLEEPING -> liveStr.emotionSleep
+        AvatarEmotion.EXCITED -> liveStr.emotionExcited
+        AvatarEmotion.POUT -> liveStr.emotionPout
+        AvatarEmotion.DIZZY -> liveStr.emotionDizzy
+        AvatarEmotion.SURPRISED -> liveStr.emotionShocked
+        AvatarEmotion.BORED -> liveStr.emotionBored
+        AvatarEmotion.DEAD -> liveStr.emotionFainted
+        AvatarEmotion.LAUGHING -> liveStr.emotionLaughing
+        AvatarEmotion.MUSIC -> liveStr.emotionMusic
+        AvatarEmotion.VR_MODE -> liveStr.emotionVr
+        AvatarEmotion.DIVING -> liveStr.emotionDiving
+        AvatarEmotion.EVIL -> liveStr.emotionMischievous
+        AvatarEmotion.FOCUSED -> liveStr.emotionScanning
+        AvatarEmotion.SHY -> liveStr.emotionBlush
+        AvatarEmotion.DISGUSTED -> liveStr.emotionDisgust
+        AvatarEmotion.CAMERA_MODE -> liveStr.emotionCamera
+        AvatarEmotion.EATING -> liveStr.emotionEating
+        AvatarEmotion.DRINKING -> liveStr.emotionCheers
+        AvatarEmotion.PUZZLED -> liveStr.emotionConfused
+        AvatarEmotion.SICK -> liveStr.emotionSick
+        AvatarEmotion.RICH -> liveStr.emotionRich
+        AvatarEmotion.CRYING -> liveStr.emotionCrying
+        AvatarEmotion.READING -> liveStr.emotionReading
+        AvatarEmotion.GAMING -> liveStr.emotionGaming
+        AvatarEmotion.TRAVELING -> liveStr.emotionTravel
+        AvatarEmotion.WORKING -> liveStr.emotionWorking
+        else -> "${activeAvatarState.emotion.name.replace('_', ' ')} ✨"
     }
 
     val backgroundModifier = if (currentProfile == AlwaysLiveProfile.PET) {
@@ -733,16 +714,18 @@ internal fun TopStatusRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val liveStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.live
         val (statusText, statusColor, statusBgColor) = when (connectionState) {
             is ConnectionState.Connected ->
-                Triple("● LIVE", Color(0xFF69F0AE), Color(0xFF1B5E20).copy(alpha = 0.9f))
+                Triple("● ${liveStr.liveConnected}", Color(0xFF69F0AE), Color(0xFF1B5E20).copy(alpha = 0.9f))
             is ConnectionState.Error ->
-                Triple("● ERROR", Color(0xFFFF8A80), Color(0xFF5D1A1A).copy(alpha = 0.9f))
-            is ConnectionState.Connecting,
+                Triple("● ${liveStr.liveError}", Color(0xFFFF8A80), Color(0xFF5D1A1A).copy(alpha = 0.9f))
+            is ConnectionState.Connecting ->
+                Triple("● ${liveStr.liveConnecting}", Color.White.copy(alpha = 0.55f), JarvisTheme.Card)
             is ConnectionState.Reconnecting ->
-                Triple("● CONNECTING", Color.White.copy(alpha = 0.55f), JarvisTheme.Card)
+                Triple("● ${liveStr.liveReconnecting}", Color.White.copy(alpha = 0.55f), JarvisTheme.Card)
             else ->
-                Triple("● OFFLINE", Color.White.copy(alpha = 0.4f), JarvisTheme.Card)
+                Triple("● ${liveStr.liveDisconnected}", Color.White.copy(alpha = 0.4f), JarvisTheme.Card)
         }
 
         Surface(
@@ -775,7 +758,7 @@ internal fun TopStatusRow(
         ) {
             Icon(
                 Icons.Default.Minimize,
-                contentDescription = "Minimize to floating",
+                contentDescription = liveStr.minimize,
                 tint = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp)
             )
@@ -827,6 +810,7 @@ internal fun ControlsRow(
     onEndLive: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val liveStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.live
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -835,7 +819,7 @@ internal fun ControlsRow(
         // Camera Toggle
         ControlButton(
             icon = if (isCameraActive) Icons.Default.Videocam else Icons.Default.VideocamOff,
-            label = "กล้อง",
+            label = liveStr.toggleCamera,
             isActive = isCameraActive,
             activeColor = JarvisTheme.Cyan,
             onClick = onToggleCamera
@@ -862,7 +846,7 @@ internal fun ControlsRow(
             ) {
                 Icon(
                     if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                    contentDescription = "Mute",
+                    contentDescription = if (isMuted) liveStr.unmuteMic else liveStr.muteMic,
                     modifier = Modifier
                         .scale(if (isMuted) 1f else micScale)
                         .size(36.dp),
@@ -874,7 +858,7 @@ internal fun ControlsRow(
         // End Button
         ControlButton(
             icon = Icons.Default.CallEnd,
-            label = "End",
+            label = liveStr.endLive,
             isActive = true,
             activeColor = JarvisTheme.Red,
             onClick = onEndLive
@@ -1067,18 +1051,19 @@ internal fun ProfileSelectorRow(
             shape = RoundedCornerShape(20.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
         ) {
+            val liveStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.live
             Row(
                 modifier = Modifier.padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ProfileSelectorItem(
-                    label = "🚗 ขับขี่ / ควบคุม",
+                    label = "🚗 ${liveStr.modeDrive} / ${liveStr.modeControl}",
                     isSelected = currentProfile != AlwaysLiveProfile.PET,
                     activeColor = JarvisTheme.Cyan,
                     onClick = { onSelectProfile?.invoke(AlwaysLiveProfile.CONTROL) }
                 )
                 ProfileSelectorItem(
-                    label = "🤖 อวตาร",
+                    label = "🤖 ${liveStr.modeAvatar}",
                     isSelected = currentProfile == AlwaysLiveProfile.PET,
                     activeColor = Color(0xFFFF4081),
                     onClick = { onSelectProfile?.invoke(AlwaysLiveProfile.PET) }
@@ -1126,6 +1111,7 @@ internal fun DriveFeaturePanel(
             modifier = Modifier.padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val driveStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.drive
             Text(
                 "🚗 SMART DRIVE & CONTROL",
                 color = Color(0xFFFF9100),
@@ -1135,7 +1121,7 @@ internal fun DriveFeaturePanel(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "ระบบขับขี่และควบคุม รองรับคำสั่งเสียง แผนที่ YouTube และโทรศัพท์เต็มรูปแบบ",
+                driveStr.voiceMusicReady,
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center

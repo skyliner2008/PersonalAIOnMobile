@@ -7,7 +7,8 @@
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 
-> **✨ ล่าสุด v1.2.0 (2026-12-21) — Gemini 4 Free-Tier Super-Stack & Hardening:**
+> **✨ ล่าสุด v1.2.0 (2026-12-21) — Multi-Language UI & AI Sync + Gemini 4 Free-Tier Super-Stack:**
+> - **Multi-Language UI & AI Sync (i18n):** รองรับ **5 ภาษา + Auto-Detect** (🇹🇭 ไทย · 🇺🇸 English · 🇨🇳 中文 · 🇻🇳 Tiếng Việt · 🇮🇩 Bahasa Indonesia · 🌐 Auto) ครบทุกหน้าจอด้วย KMP `CompositionLocal` (`LocalStrings`) สลับภาษาได้ทันทีโดยไม่ต้องรีสตาร์ทผ่านปุ่มธงชาติบน TopBar หรือ Settings → Language พร้อมซิงก์ภาษา AI (Chat / Live Voice / Avatar / External Providers), แจ้งเตือนตลาด, Android TTS, สรุปการประชุม และ Trading Chart อัตโนมัติ
 > - **Live Voice & Avatar:** อัปเกรดเสียงหลักเป็น **`gemini-4-live`** (∞ RPM/RPD · 65K TPM · TTFA เร็วกว่า 3.8 >3×), แปลสด **`gemini-4-live-translate`**, ประชุม **`gemini-transcribe-live-1`** (50K TPM), และแบ่งงานเบื้องหลังให้ `LiveWorker` 3–4 ถัง (∞ RPD) โดยไม่แย่ง TPM เสียงหลัก
 > - **Chat & Free Tier (+29,800 RPD):** `gemini-3.5-flash-lite` + `gemini-3.1-flash-lite` (1,000 RPD @ 250K TPM) → spillover อัตโนมัติไป **`gemma-4-31b-it` / `gemma-4-26b-a4b-it`** (+28,800 RPD) พร้อม **`gemini-4-hydrogen`** (20 RPD reserve), **`gemini-embedding-2`** (1K RPD), และ **`gemini-decision-2`** (10K RPD)
 > - **Avatar Mode & On-Device AI:** หุ่นยนต์ 3D Godot 4.7 (`:avatar` process) + 3-model Vision (SFace ONNX, MediaPipe Gesture, EfficientDet-Lite0) + `VisionTestScreen` + **EmbeddingGemma 2** บนเครื่อง
@@ -18,7 +19,8 @@
 ## 🌟 ระบบหลัก (Core Systems)
 
 ### 🎙️ 1. Live Voice & Voice Profile ↔ Identity
-- **Gemini Live API** — สนทนาสดด้วยเสียง (PCM 16kHz) latency ต่ำมาก (~835ms) ด้วยโมเดลหลัก `gemini-3.1-flash-live-preview` รองรับการขัดจังหวะ (barge-in) และ flush คิวเสียงอัตโนมัติ
+- **Gemini Live API** — สนทนาสดด้วยเสียง (PCM 16kHz) latency ต่ำมากด้วยโมเดลหลัก `gemini-4-live` (Fast Default Mode) รองรับการขัดจังหวะ (barge-in) และ flush คิวเสียงอัตโนมัติ
+- **Multi-Language UI & AI Sync** — สลับภาษาแอปทันทีระหว่าง ไทย / English / 中文 / Tiếng Việt / Bahasa Indonesia / 🌐 Auto ผ่าน TopBar หรือ Settings พร้อมซิงก์ภาษา AI, เสียง Live/TTS, แจ้งเตือนตลาด, สรุปประชุม และกราฟเทรด
 - **30 Voice Profiles** — เสียงหญิง/ชาย หลายน้ำเสียงและอารมณ์ เลือกได้จาก Settings หรือสั่งด้วยเสียง ("เปลี่ยนเสียงเป็น Leda") — เปลี่ยนแล้ว AI ทักทายยืนยันด้วยเสียงใหม่ทันที
 - **เสียงผูกกับตัวตน** — เสียงหญิงพูดลงท้าย "ค่ะ" / เสียงชาย "ครับ" อัตโนมัติ จำข้าม session ผ่าน Core Memory
 - **Vision (ตาของ JARVIS)** — เปิดกล้องให้ AI มองโลกจริง พูดสรุปสิ่งที่เห็นทันทีโดยไม่ต้องถามซ้ำ, OCR อ่านข้อความ, Object Detection (AR Overlay), สลับ vision provider ตามโมเดลหลักอัตโนมัติ

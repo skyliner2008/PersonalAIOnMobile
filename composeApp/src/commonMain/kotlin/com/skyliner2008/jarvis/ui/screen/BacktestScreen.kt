@@ -52,15 +52,16 @@ import kotlinx.datetime.toLocalDateTime
  */
 @Composable
 fun BacktestScreen(runs: List<BacktestResultStore.Run>) {
+    val bt = com.skyliner2008.jarvis.i18n.LocalStrings.current.backtest
     if (runs.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("📈", fontSize = 40.sp)
                 Spacer(Modifier.height(12.dp))
-                Text("ยังไม่มีผล Backtest", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(bt.emptyTitle, color = Color.White, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "สั่งในแชท เช่น \"backtest ทองคำ all\" หรือ \"backtest smc ทองคำ 1h\"\nแล้วผลจะมาแสดงที่นี่อัตโนมัติ",
+                    bt.emptyHint,
                     color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, lineHeight = 18.sp
                 )
             }
@@ -106,7 +107,7 @@ fun BacktestScreen(runs: List<BacktestResultStore.Run>) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "strategy=${run.strategyArg} ・ ${r.bars} แท่ง ・ ${fmtTs(r.fromTs)} → ${fmtTs(r.toTs)} UTC ・ ต้นทุน${if (r.config.includeCosts) "เปิด" else "ปิด"}",
+            "strategy=${run.strategyArg} ・ ${r.bars} ${bt.barsUnit} ・ ${fmtTs(r.fromTs)} → ${fmtTs(r.toTs)} UTC ・ ${bt.costsLabel} ${if (r.config.includeCosts) bt.costsOn else bt.costsOff}",
             color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp
         )
         Spacer(Modifier.height(10.dp))
@@ -119,7 +120,7 @@ fun BacktestScreen(runs: List<BacktestResultStore.Run>) {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            BtTab("ภาพรวม", sel = safeTab == 0, score = null) { tabIdx = 0 }
+            BtTab(bt.overviewTab, sel = safeTab == 0, score = null) { tabIdx = 0 }
             stratTabs.forEachIndexed { i, s ->
                 BtTab(s.name, sel = safeTab == i + 1, score = s.avgR) { tabIdx = i + 1 }
             }
@@ -166,6 +167,7 @@ private fun BtTab(label: String, sel: Boolean, score: Double?, onClick: () -> Un
 
 @Composable
 private fun OverviewTab(r: BacktestResult) {
+    val bt = com.skyliner2008.jarvis.i18n.LocalStrings.current.backtest
     SectionTitle("Equity Curve")
     ChartCard {
         EquityChart(
@@ -176,20 +178,20 @@ private fun OverviewTab(r: BacktestResult) {
     }
     Spacer(Modifier.height(12.dp))
 
-    SectionTitle("ตัวชี้วัดหลัก")
+    SectionTitle(bt.keyMetrics)
     MetricGrid(
         listOf(
-            Metric("กำไรสุทธิ", "%+,.0f$".format(r.finalBalance - r.config.initialBalance), "%+.1f%%".format(r.totalReturnPct), r.totalReturnPct > 0),
+            Metric(bt.netProfit, "%+,.0f$".format(r.finalBalance - r.config.initialBalance), "%+.1f%%".format(r.totalReturnPct), r.totalReturnPct > 0),
             Metric("Win-rate", "%.1f%%".format(r.winRate * 100), "${r.wins}W/${r.losses}L/${r.timeouts}T", r.winRate >= 0.5),
-            Metric("Profit Factor", "%.2f".format(r.profitFactor), if (r.profitFactor >= 1.5) "ดีมาก" else if (r.profitFactor >= 1.0) "กำไร" else "ขาดทุน", r.profitFactor >= 1.0),
-            Metric("Expectancy", "%+.2fR".format(r.expectancyR), "ต่อไม้", r.expectancyR > 0),
-            Metric("Max Drawdown", "−%.1f%%".format(r.maxDrawdownPct), if (r.maxDrawdownPct < 10) "ต่ำ" else if (r.maxDrawdownPct < 25) "กลาง" else "สูง", r.maxDrawdownPct < 15),
-            Metric("Sharpe", "%.2f".format(r.sharpe), "คร่าวๆ (√252)", r.sharpe > 0)
+            Metric(bt.profitFactor, "%.2f".format(r.profitFactor), if (r.profitFactor >= 1.5) bt.pfGreat else if (r.profitFactor >= 1.0) bt.pfProfit else bt.pfLoss, r.profitFactor >= 1.0),
+            Metric(bt.expectancy, "%+.2fR".format(r.expectancyR), bt.perTrade, r.expectancyR > 0),
+            Metric(bt.maxDrawdown, "−%.1f%%".format(r.maxDrawdownPct), if (r.maxDrawdownPct < 10) bt.ddLow else if (r.maxDrawdownPct < 25) bt.ddMed else bt.ddHigh, r.maxDrawdownPct < 15),
+            Metric(bt.sharpe, "%.2f".format(r.sharpe), bt.sharpeNote, r.sharpe > 0)
         )
     )
     Spacer(Modifier.height(12.dp))
 
-    SectionTitle("สัดส่วนผลไม้ (${r.totalTrades} ไม้)")
+    SectionTitle("${bt.tradeBreakdown} (${r.totalTrades} ${bt.tradesUnit})")
     ChartCard {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             PieChart(
@@ -202,16 +204,16 @@ private fun OverviewTab(r: BacktestResult) {
             )
             Spacer(Modifier.width(18.dp))
             Column {
-                PieLegend(JarvisTheme.Green, "ชนะ (TP)", r.wins, r.totalTrades)
-                PieLegend(JarvisTheme.Red, "แพ้ (SL)", r.losses, r.totalTrades)
-                PieLegend(JarvisTheme.Amber, "ค้าง (Timeout)", r.timeouts, r.totalTrades)
+                PieLegend(JarvisTheme.Green, bt.winTp, r.wins, r.totalTrades)
+                PieLegend(JarvisTheme.Red, bt.lossSl, r.losses, r.totalTrades)
+                PieLegend(JarvisTheme.Amber, bt.timeoutFull, r.timeouts, r.totalTrades)
             }
         }
     }
     Spacer(Modifier.height(12.dp))
 
     if (r.trades.isNotEmpty()) {
-        SectionTitle("ไม้ล่าสุด")
+        SectionTitle(bt.recentTrades)
         r.trades.takeLast(8).reversed().forEach { TradeRow(it) }
     }
 }
@@ -220,11 +222,12 @@ private fun OverviewTab(r: BacktestResult) {
 
 @Composable
 private fun StrategyTab(r: BacktestResult, kind: String, name: String) {
+    val bt = com.skyliner2008.jarvis.i18n.LocalStrings.current.backtest
     val s = r.perStrategy.firstOrNull { it.kind == kind } ?: return
     val myTrades = r.trades.filter { it.kind == kind }
 
     // equity curve เฉพาะกลยุทธ์ — สร้างจาก cumulative R ของไม้ตัวเอง (ไม่มี balance แยก)
-    SectionTitle("$name — สะสม R")
+    SectionTitle("$name — ${bt.cumulativeR}")
     ChartCard {
         val cum = myTrades.runningFold(0.0) { acc, t -> acc + t.pnlR }.drop(0)
         EquityChart(
@@ -236,19 +239,19 @@ private fun StrategyTab(r: BacktestResult, kind: String, name: String) {
     }
     Spacer(Modifier.height(12.dp))
 
-    SectionTitle("ตัวชี้วัด")
+    SectionTitle(bt.metricsTitle)
     MetricGrid(
         listOf(
-            Metric("สัญญาณ", "${s.signals}", "ข้าม ${s.skipped} (มีไม้ค้าง)", null),
-            Metric("ไม้ที่เข้าจริง", "${s.taken}", "${s.wins}W/${s.losses}L/${s.timeouts}T", null),
+            Metric(bt.signalsLabel, "${s.signals}", "${bt.skippedPrefix}${s.skipped}${bt.skippedSuffix}", null),
+            Metric(bt.takenTrades, "${s.taken}", "${s.wins}W/${s.losses}L/${s.timeouts}T", null),
             Metric("Win-rate", "%.1f%%".format(s.winRate * 100), "", s.winRate >= 0.5),
-            Metric("avg R", "%+.2fR".format(s.avgR), "รวม ${"%+.1f".format(s.totalR)}R", s.avgR > 0),
-            Metric("Profit Factor", "%.2f".format(s.profitFactor), "", s.profitFactor >= 1.0)
+            Metric(bt.avgR, "%+.2fR".format(s.avgR), "${bt.totalRPrefix}${"%+.1f".format(s.totalR)}R", s.avgR > 0),
+            Metric(bt.profitFactor, "%.2f".format(s.profitFactor), "", s.profitFactor >= 1.0)
         )
     )
     Spacer(Modifier.height(12.dp))
 
-    SectionTitle("สัดส่วนผลไม้")
+    SectionTitle(bt.tradeBreakdown)
     ChartCard {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             PieChart(
@@ -261,16 +264,16 @@ private fun StrategyTab(r: BacktestResult, kind: String, name: String) {
             )
             Spacer(Modifier.width(18.dp))
             Column {
-                PieLegend(JarvisTheme.Green, "ชนะ (TP)", s.wins, s.taken)
-                PieLegend(JarvisTheme.Red, "แพ้ (SL)", s.losses, s.taken)
-                PieLegend(JarvisTheme.Amber, "ค้าง", s.timeouts, s.taken)
+                PieLegend(JarvisTheme.Green, bt.winTp, s.wins, s.taken)
+                PieLegend(JarvisTheme.Red, bt.lossSl, s.losses, s.taken)
+                PieLegend(JarvisTheme.Amber, bt.timeoutShort, s.timeouts, s.taken)
             }
         }
     }
     Spacer(Modifier.height(12.dp))
 
     if (myTrades.isNotEmpty()) {
-        SectionTitle("ไม้ล่าสุดของกลยุทธ์นี้")
+        SectionTitle(bt.strategyRecentTrades)
         myTrades.takeLast(8).reversed().forEach { TradeRow(it) }
     }
 }
@@ -343,7 +346,8 @@ private fun MetricGrid(metrics: List<Metric>) {
 /** Equity/กราฟเส้น + fill + เส้น baseline ประ */
 @Composable
 private fun EquityChart(curve: List<Double>, baseline: Double, unitLabel: String = "$", modifier: Modifier = Modifier) {
-    if (curve.size < 2) { Text("ข้อมูลไม่พอวาดกราฟ", color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp); return }
+    val bt = com.skyliner2008.jarvis.i18n.LocalStrings.current.backtest
+    if (curve.size < 2) { Text(bt.insufficientChartData, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp); return }
     val minV = curve.min(); val maxV = curve.max()
     val lastV = curve.last()
     val up = lastV >= baseline
@@ -351,9 +355,9 @@ private fun EquityChart(curve: List<Double>, baseline: Double, unitLabel: String
 
     Column(modifier = modifier) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("start ${fmtAxis(baseline, unitLabel)}", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+            Text("${bt.startAxis} ${fmtAxis(baseline, unitLabel)}", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
             Text(
-                "end ${fmtAxis(lastV, unitLabel)} (${if (up) "+" else ""}${fmtAxis(lastV - baseline, unitLabel)})",
+                "${fmtAxis(lastV, unitLabel)} (${if (up) "+" else ""}${fmtAxis(lastV - baseline, unitLabel)})",
                 color = lineColor, fontSize = 10.sp, fontWeight = FontWeight.Bold
             )
         }
@@ -382,8 +386,8 @@ private fun EquityChart(curve: List<Double>, baseline: Double, unitLabel: String
             drawPath(line, lineColor, style = Stroke(width = 4f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("min ${fmtAxis(minV, unitLabel)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
-            Text("max ${fmtAxis(maxV, unitLabel)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
+            Text("${bt.minAxis} ${fmtAxis(minV, unitLabel)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
+            Text("${bt.maxAxis} ${fmtAxis(maxV, unitLabel)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
         }
     }
 }
@@ -420,10 +424,11 @@ private fun PieLegend(color: Color, label: String, count: Int, total: Int) {
 
 @Composable
 private fun TradeRow(t: BacktestTrade) {
+    val bt = com.skyliner2008.jarvis.i18n.LocalStrings.current.backtest
     val (icon, outColor, outText) = when (t.exitReason) {
         "TP" -> Triple("✅", JarvisTheme.Green, "TP")
         "SL" -> Triple("❌", JarvisTheme.Red, "SL")
-        else -> Triple("⏱", JarvisTheme.Amber, "ค้าง")
+        else -> Triple("⏱", JarvisTheme.Amber, bt.timeoutShort)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,

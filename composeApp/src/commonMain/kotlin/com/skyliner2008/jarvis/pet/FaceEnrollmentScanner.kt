@@ -237,6 +237,9 @@ fun FaceEnrollmentScanner(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // ─── Header ───
+            val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+            val av = allStr.avatar
+            val common = allStr.common
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -244,13 +247,13 @@ fun FaceEnrollmentScanner(
             ) {
                 Column {
                     Text(
-                        text = "ระบบสแกนใบหน้าชีวมิติ (สล็อตที่ ${slotIndex + 1})",
+                        text = "${av.biometricTitlePrefix}${slotIndex + 1})",
                         color = Color(0xFF00F0FF),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "โปรไฟล์: $slotName",
+                        text = "${av.profilePrefix}$slotName",
                         color = Color.White.copy(alpha = 0.75f),
                         fontSize = 12.sp
                     )
@@ -269,7 +272,7 @@ fun FaceEnrollmentScanner(
                         ) {
                             Icon(
                                 Icons.Default.FlipCameraAndroid,
-                                contentDescription = "Switch Camera",
+                                contentDescription = av.switchCam,
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -284,7 +287,7 @@ fun FaceEnrollmentScanner(
                     ) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Cancel",
+                            contentDescription = common.cancel,
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -389,20 +392,20 @@ fun FaceEnrollmentScanner(
                         ) {
                             Icon(
                                 Icons.Default.CheckCircle,
-                                contentDescription = "Done",
+                                contentDescription = common.done,
                                 tint = Color(0xFF00E676),
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "100% สแกนเสร็จสิ้น!",
+                                text = av.scanComplete100,
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "บันทึกโปรไฟล์ ${slotName} เรียบร้อย",
+                                text = "${av.profileSavedPrefix}${slotName}${av.profileSavedSuffix}",
                                 color = Color(0xFF00E676),
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center
@@ -419,10 +422,10 @@ fun FaceEnrollmentScanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                FeatureBadge(label = "ดวงตา 👁️", isDetected = biometrics.hasEyesDetected)
-                FeatureBadge(label = "สันจมูก 👃", isDetected = biometrics.hasNoseDetected)
-                FeatureBadge(label = "ริมฝีปาก 👄", isDetected = biometrics.hasMouthDetected)
-                FeatureBadge(label = "ตรงกลาง 📐", isDetected = inPlace)
+                FeatureBadge(label = av.checkEyes, isDetected = biometrics.hasEyesDetected)
+                FeatureBadge(label = av.checkNose, isDetected = biometrics.hasNoseDetected)
+                FeatureBadge(label = av.checkMouth, isDetected = biometrics.hasMouthDetected)
+                FeatureBadge(label = av.checkCenter, isDetected = inPlace)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -435,12 +438,12 @@ fun FaceEnrollmentScanner(
             ) {
                 Text(
                     text = when {
-                        isCompleted -> "✅ สแกนสำเร็จ 100% สมบูรณ์"
-                        !biometrics.isFaceDetected -> "⚪ กรุณามองตรงมาที่กล้อง"
-                        !inPlace -> "🟡 จัดใบหน้าให้อยู่ตรงกลางกรอบ"
-                        turnStep != null -> "↔️ ค่อยๆ หันหน้าไปทางซ้ายและขวาเล็กน้อย ($turnedCount/${turnStep.target})"
-                        restarted -> "🔄 ใบหน้าหลุดกรอบหรือเปลี่ยนคน — เริ่มเก็บใหม่"
-                        else -> "🟢 กำลังวิเคราะห์จุดต่างและโครงหน้า..."
+                        isCompleted -> av.scanStatusDone
+                        !biometrics.isFaceDetected -> av.scanStatusLookStraight
+                        !inPlace -> av.scanStatusCenterFace
+                        turnStep != null -> "${av.scanStatusTurnHeadPrefix}($turnedCount/${turnStep.target})"
+                        restarted -> av.scanStatusReset
+                        else -> av.scanStatusAnalyzing
                     },
                     color = when {
                         isCompleted -> Color(0xFF00E676)
@@ -485,7 +488,7 @@ fun FaceEnrollmentScanner(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = "เสร็จสิ้น (บันทึกเรียบร้อย)",
+                        text = av.doneSaved,
                         color = Color.Black,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -493,7 +496,7 @@ fun FaceEnrollmentScanner(
                 }
             } else if (turnStep != null) {
                 Text(
-                    text = "ขั้นที่ 2: หันหน้าช้าๆ ไปซ้ายและขวาเล็กน้อย (ประมาณ 15–30°) ช่วยให้น้องจำได้แม้ไม่ได้มองตรง",
+                    text = av.step2Hint,
                     color = Color.White.copy(alpha = 0.5f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center
@@ -505,11 +508,11 @@ fun FaceEnrollmentScanner(
                     modifier = Modifier.fillMaxWidth().height(40.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(text = "ข้ามขั้นนี้ (บันทึกเฉพาะหน้าตรง)", color = Color.White, fontSize = 13.sp)
+                    Text(text = av.skipStep2, color = Color.White, fontSize = 13.sp)
                 }
             } else {
                 Text(
-                    text = "เคล็ดลับ: หันหน้าตรงเข้าหากล้องในที่มีแสงสว่างเพียงพอ และอยู่นิ่งๆ สักครู่",
+                    text = av.scanTip,
                     color = Color.White.copy(alpha = 0.5f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center

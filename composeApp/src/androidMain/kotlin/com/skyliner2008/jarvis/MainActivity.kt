@@ -9,7 +9,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
@@ -124,12 +126,14 @@ class MainActivity : FragmentActivity() {
         } catch (_: Exception) { true }
     }
 
-    /** สร้างรายการ Setup Checklist สำหรับ SettingsDialog (อ่าน state ตอน recompose) */
-    private fun buildSetupChecks(): List<com.skyliner2008.jarvis.ui.screen.SetupCheckItem> {
+    /** สร้างรายการ Setup Checklist สำหรับ SettingsDialog (อ่าน state ตอน recompose + รองรับหลายภาษา) */
+    private fun buildSetupChecks(
+        s: com.skyliner2008.jarvis.i18n.SettingsStrings = com.skyliner2008.jarvis.i18n.LocaleManager.strings.settings
+    ): List<com.skyliner2008.jarvis.ui.screen.SetupCheckItem> {
         fun granted(key: String) = _setupStatus[key] == true
         return listOf(
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "การแจ้งเตือน", "จำเป็นสำหรับ Signal Alert และสถานะบริการพื้นหลัง", granted("notif"),
+                s.permNotifTitle, s.permNotifDesc, granted("notif"),
             ) {
                 try {
                     startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
@@ -138,19 +142,19 @@ class MainActivity : FragmentActivity() {
                 }
             },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "ไมโครโฟน", "ใช้โหมด Live / สั่งงานด้วยเสียง", granted("mic"),
+                s.permMicTitle, s.permMicDesc, granted("mic"),
             ) { requestPermissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "กล้อง", "ใช้ Vision / เปิดตาดูกล้อง", granted("camera"),
+                s.permCamTitle, s.permCamDesc, granted("camera"),
             ) { requestPermissionLauncher.launch(arrayOf(Manifest.permission.CAMERA)) },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "แสดงทับแอปอื่น (Overlay)", "ใช้ Floating Widget", granted("overlay"),
+                s.permOverlayTitle, s.permOverlayDesc, granted("overlay"),
             ) { requestOverlayPermission() },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "เข้าถึงไฟล์ทั้งหมด", "ใช้อ่าน/สร้างไฟล์ในเครื่อง (เช่น bill, Excel)", granted("files"),
+                s.permFilesTitle, s.permFilesDesc, granted("files"),
             ) { requestAllFilesPermission() },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "ปิด Battery Optimization", "ให้ Signal Alert เช็คเงื่อนไขต่อเนื่องในเบื้องหลัง", granted("battery"),
+                s.permBatteryTitle, s.permBatteryDesc, granted("battery"),
             ) {
                 // ต้องประกาศ REQUEST_IGNORE_BATTERY_OPTIMIZATIONS ใน manifest ด้วย
                 // ไม่งั้น intent นี้ถูกระบบเมินเงียบๆ (ไม่ throw — catch ไม่ทำงาน)
@@ -169,7 +173,7 @@ class MainActivity : FragmentActivity() {
                 }
             },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "ควบคุมเครื่อง (Accessibility)", "ให้ JARVIS ควบคุมแอปอื่น, อ่านจอ, แตะปุ่มแทนคุณ", granted("accessibility"),
+                s.permAccessibilityTitle, s.permAccessibilityDesc, granted("accessibility"),
             ) {
                 try {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -178,7 +182,7 @@ class MainActivity : FragmentActivity() {
                 }
             },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "เข้าถึงแจ้งเตือน (Notification Listener)", "ให้อ่านแจ้งเตือน LINE/SMS และอ่านสถานะเพลงขณะขับขี่", granted("notif_access"),
+                s.permNotifAccessTitle, s.permNotifAccessDesc, granted("notif_access"),
             ) {
                 try {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -187,7 +191,7 @@ class MainActivity : FragmentActivity() {
                 }
             },
             com.skyliner2008.jarvis.ui.screen.SetupCheckItem(
-                "ตำแหน่งที่ตั้ง (GPS)", "สำหรับค้นหาสถานที่ นำทาง และระบุตำแหน่งปัจจุบัน", granted("location"),
+                s.permLocationTitle, s.permLocationDesc, granted("location"),
             ) {
                 requestPermissionLauncher.launch(arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -333,6 +337,8 @@ class MainActivity : FragmentActivity() {
         checkAndRequestPermissions()
 
         setContent {
+            val activeLang by com.skyliner2008.jarvis.i18n.LocaleManager.language.collectAsStateWithLifecycle()
+            val setupStrings = com.skyliner2008.jarvis.i18n.stringsFor(activeLang).settings
             App(
                 databaseDriverFactory = driverFactory,
                 voiceManager = voiceManager,
@@ -384,7 +390,7 @@ class MainActivity : FragmentActivity() {
                     requestAllFilesPermission()
                 },
                 allFilesAccessGranted = _allFilesAccessGranted.value,
-                setupChecks = buildSetupChecks(),
+                setupChecks = buildSetupChecks(setupStrings),
                 onSetImmersiveMode = { immersive ->
                     setImmersiveMode(immersive)
                 },

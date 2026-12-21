@@ -128,6 +128,9 @@ fun SymbolPickerDialog(
             Column(modifier = Modifier.fillMaxSize()) {
 
                 // ── Header bar ─────────────────────────────────────────────────
+                val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+                val tr = allStr.trading
+                val common = allStr.common
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -136,7 +139,7 @@ fun SymbolPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Select Symbol",
+                        text = tr.symbol,
                         style = TextStyle(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -145,7 +148,7 @@ fun SymbolPickerDialog(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = JarvisTheme.Cyan, fontSize = 14.sp)
+                        Text(common.cancel, color = JarvisTheme.Cyan, fontSize = 14.sp)
                     }
                 }
 
@@ -170,7 +173,7 @@ fun SymbolPickerDialog(
                         decorationBox = { inner ->
                             if (query.isEmpty()) {
                                 Text(
-                                    "🔍  Search symbol or name…",
+                                    "🔍  ${common.search}…",
                                     color = Color(0xFF666680),
                                     fontSize = 14.sp,
                                 )
@@ -203,7 +206,7 @@ fun SymbolPickerDialog(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = JarvisTheme.Cyan, strokeWidth = 2.dp)
                                 Spacer(Modifier.height(12.dp))
-                                Text("Loading symbols…", color = Color(0xFF888899), fontSize = 12.sp)
+                                Text(tr.loadingSymbols, color = Color(0xFF888899), fontSize = 12.sp)
                             }
                         }
                     }

@@ -2,6 +2,16 @@
 
 ประวัติการอัปเดตและพัฒนาของโปรเจคทั้งหมด (แยกออกมาจาก `README.md` เมื่อ 2026-12-21 เพื่อให้อ่านและบำรุงรักษาง่าย)
 
+## 2026-12-21 — Multi-Language UI & AI Sync (TH / EN / ZH / VI / ID + Auto)
+- **5 Languages + Auto-Detect (KMP `commonMain` / `androidMain` / `iosMain`)**:
+  - Added reactive `CompositionLocal` (`LocalStrings` / `ProvideAppStrings`) with zero-restart switching for **Thai (`th`), English (`en`), Simplified Chinese (`zh`), Vietnamese (`vi`), Indonesian (`id`), and System Auto-Detect (`system`, mapping legacy `"in"` → `id` and unknown → `en`)**, persisted in SQLite `AppSetting("app_language")`.
+  - Added 1-tap TopBar flag language switcher (`DropdownMenu`) and a top-level Language selector card (`FlowRow` `FilterChip`s) in `SettingsDialog`.
+  - Localized all 26 UI screens & components: Chat, Welcome, TopBar, Settings, Backup/Restore, Permissions checklist (`MainActivity`), AlwaysLive, Avatar/Pet/FaceScan/VisionTest, Drive Mode, Meeting, Translate (all 14 target languages), Automation, Backtest, Trading Chart (upgraded to 5 locales), Symbol Picker, Tools, MT5 Terminal (all 6 tabs + dialogs), and Auto-Trading (also fixed mojibake in `RiskStatusCard`).
+- **Full AI / Live / Alert / TTS / Chart Language Sync**:
+  - Synced `JarvisPersona` (`CHAT`, `EXTERNAL`, `LIVE`, `PET_LIVE`), `JarvisViewModel` (auto-reconnect active Live session on switch + localized greetings), `SpecialistSessionController` (Meeting auto-summary), `TradingAlertEvaluator`, `LiveVoiceAlertEngine` (Android TTS BCP-47 locale + Live alert prompt), and `ChartController`.
+  - Localized all `ApiKeyTester` validation hints & test result messages (`nonStandardPrefixHint`, `keyEmptyError`, `keyTooShortError`, `keyStartsWithPrefix`, connected/save/failed messages) reactively across all 5 languages, and updated `AutomationScreen` `CompactToggle` / `VoiceEngineChip` for clean 2-line layout on large system font scales.
+- **Verification**: Added `I18nTest` — **709 passed / 0 failed (100 suites)**, SQLDelight 139/139 queries verified, KMP `i18n` clean, `:composeApp:assembleDebug` (`162.86 MB`) & `:composeApp:assembleRelease` with R8 (`140.68 MB`) succeeded, verified on Samsung Galaxy S22 Ultra (`Android 16`, `--user 0`, zero crashes/ANRs).
+
 ## 2026-12-21 — Gemini 4 Free-Tier Super-Stack, P0/P1 Hardening, APK Optimization & KMP Cleanup (v1.2.0)
 - **Gemini 4 Free Tier Maximization**:
   - Upgraded primary Live Voice to **`gemini-4-live`** (Unlimited RPM/RPD, 65K TPM, >3× faster TTFA, Fast Default Mode) with one-time auto-upgrade (`live_model_upgraded_2026_12_21`).

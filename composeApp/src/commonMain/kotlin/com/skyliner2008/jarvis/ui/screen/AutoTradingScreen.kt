@@ -169,11 +169,14 @@ private fun EngineHeroPanel(
                     .background(dot)
             )
             Spacer(Modifier.width(10.dp))
+            val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+            val tr = allStr.trading
+            val common = allStr.common
             Column(modifier = Modifier.weight(1f)) {
-                Text("AUTO-TRADING ENGINE", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(tr.autoTradingEngine, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(
                     if (state.running) "${state.phase.name} · cycles=${state.cycleCount} · open=${state.openTradesTracked}"
-                    else "STOPPED",
+                    else tr.engineStopped,
                     color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp
                 )
             }
@@ -184,7 +187,7 @@ private fun EngineHeroPanel(
                 ) {
                     Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Stop", fontSize = 12.sp)
+                    Text(common.stop, fontSize = 12.sp)
                 }
             } else {
                 Button(
@@ -193,7 +196,7 @@ private fun EngineHeroPanel(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Start", fontSize = 12.sp)
+                    Text(common.start, fontSize = 12.sp)
                 }
             }
         }
@@ -208,6 +211,7 @@ private fun EngineHeroPanel(
             )
             Spacer(Modifier.height(8.dp))
         }
+        val tr2 = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = onRunNow,
@@ -216,14 +220,14 @@ private fun EngineHeroPanel(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Run one cycle", fontSize = 11.sp)
+                Text(tr2.runOneCycle, fontSize = 11.sp)
             }
             Button(
                 onClick = onLearn,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = AutoYellow.copy(alpha = 0.18f), contentColor = AutoYellow)
             ) {
-                Text("Learn now", fontSize = 11.sp)
+                Text(tr2.learnNow, fontSize = 11.sp)
             }
         }
     }
@@ -239,7 +243,8 @@ private fun ExecutionAccountStatusCard(
     account: com.skyliner2008.jarvis.tools.trading.Mt5AccountInfo?,
     lastRiskGate: String?,
 ) {
-    val modeLabel = if (liveMode) "MT5 LIVE" else "DEMO / PAPER"
+    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
+    val modeLabel = if (liveMode) tr.mt5Live else tr.demoPaper
     val modeIcon = if (liveMode) "🔴" else "🟢"
     val connectionLabel = when {
         !liveMode -> "LOCAL DEMO"
@@ -252,9 +257,10 @@ private fun ExecutionAccountStatusCard(
         else -> AutoRed
     }
     val marginLevel = account?.let { if (it.margin > 0.0) it.equity / it.margin * 100.0 else null }
+    val riskPass = lastRiskGate != null && (lastRiskGate.equals("PASS", true) || lastRiskGate.contains("PASS", true))
     val riskLabel = when {
         lastRiskGate.isNullOrBlank() -> "—"
-        lastRiskGate.equals("PASS", true) || lastRiskGate.contains("PASS", true) -> "PASS"
+        riskPass -> tr.passLabel
         else -> lastRiskGate.take(32)
     }
 
@@ -268,7 +274,7 @@ private fun ExecutionAccountStatusCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Execution & Account Status", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(tr.executionAccountStatus, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
             Text(modeIcon + " " + modeLabel, color = if (liveMode) AutoRed else AutoGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -276,34 +282,34 @@ private fun ExecutionAccountStatusCard(
             Spacer(Modifier.width(7.dp))
             Text(connectionLabel, color = connectionColor, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            Text(if (engineRunning) "ENGINE RUNNING" else "ENGINE STOPPED", color = if (engineRunning) AutoYellow else Color.LightGray, fontSize = 11.sp)
+            Text(if (engineRunning) tr.engineRunning else tr.engineStopped, color = if (engineRunning) AutoYellow else Color.LightGray, fontSize = 11.sp)
         }
         if (liveMode && account != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccountMetric("Balance", "%.2f %s".format(account.balance, account.currency), Modifier.weight(1f))
-                AccountMetric("Equity", "%.2f %s".format(account.equity, account.currency), Modifier.weight(1f))
+                AccountMetric(tr.balance, "%.2f %s".format(account.balance, account.currency), Modifier.weight(1f))
+                AccountMetric(tr.equity, "%.2f %s".format(account.equity, account.currency), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccountMetric("Free Margin", "%.2f".format(account.freeMargin), Modifier.weight(1f))
-                AccountMetric("Margin", "%.2f".format(account.margin), Modifier.weight(1f))
-                AccountMetric("Margin Level", marginLevel?.let { "%.1f%%".format(it) } ?: "—", Modifier.weight(1f))
+                AccountMetric(tr.freeMargin, "%.2f".format(account.freeMargin), Modifier.weight(1f))
+                AccountMetric(tr.margin, "%.2f".format(account.margin), Modifier.weight(1f))
+                AccountMetric(tr.marginLevel, marginLevel?.let { "%.1f%%".format(it) } ?: "—", Modifier.weight(1f))
             }
             Text(
-                "Account ${account.login.ifBlank { "—" }}  •  ${account.server.ifBlank { "server —" }}  •  1:${account.leverage}",
+                "${tr.account} ${account.login.ifBlank { "—" }}  •  ${account.server.ifBlank { "server —" }}  •  1:${account.leverage}",
                 color = Color.LightGray,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         } else if (!liveMode) {
-            Text("Demo execution is local and uses the P6 broker-aware Risk Engine; MT5 account values are not used for Demo execution.", color = Color.LightGray, fontSize = 11.sp)
+            Text(tr.demoExecNote, color = Color.LightGray, fontSize = 11.sp)
         } else {
-            Text("MT5 account telemetry unavailable — LIVE execution status is not assumed from the UI toggle.", color = AutoRed, fontSize = 11.sp)
+            Text(tr.liveTelemetryUnavailable, color = AutoRed, fontSize = 11.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Risk Gate", color = Color.LightGray, fontSize = 11.sp)
+            Text(tr.riskGate, color = Color.LightGray, fontSize = 11.sp)
             Spacer(Modifier.width(8.dp))
-            Text(riskLabel, color = if (riskLabel == "PASS") AutoGreen else AutoYellow, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            Text(riskLabel, color = if (riskPass) AutoGreen else AutoYellow, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
     }
 }
@@ -319,32 +325,36 @@ private fun AccountMetric(label: String, value: String, modifier: Modifier = Mod
 // ─── Trading execution mode ──────────────────────────────────────────────────
 @Composable
 private fun TradingExecutionModeCard(enableLive: Boolean, engineRunning: Boolean, onChange: (Boolean) -> Unit) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val tr = allStr.trading
+    val common = allStr.common
     var confirmLive by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (enableLive) AutoRed.copy(alpha = 0.1f) else AutoPanel).border(1.dp, if (enableLive) AutoRed else AutoGreen.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("TRADING EXECUTION MODE", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(tr.tradingExecutionMode, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(4.dp))
-                Text(if (enableLive) "MT5 LIVE" else "DEMO / PAPER", color = if (enableLive) AutoRed else AutoGreen, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (enableLive) tr.mt5Live else tr.demoPaper, color = if (enableLive) AutoRed else AutoGreen, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             }
             Switch(checked = enableLive, enabled = !engineRunning, onCheckedChange = { next -> if (next) confirmLive = true else onChange(false) }, colors = SwitchDefaults.colors(checkedThumbColor = AutoRed, checkedTrackColor = AutoRed.copy(alpha = 0.4f), uncheckedThumbColor = AutoGreen, uncheckedTrackColor = AutoGreen.copy(alpha = 0.25f)))
         }
         Spacer(Modifier.height(6.dp))
-        Text(when { engineRunning -> "หยุด Auto-Trading ก่อนจึงจะสลับบัญชี/โหมดได้"; enableLive -> "คำสั่งสามารถส่งไปยัง MT5 จริงได้ — Risk Gate และ live_execution_enabled ยังเป็นเงื่อนไขบังคับ"; else -> "โหมดปลอดภัย: วิเคราะห์และจำลองคำสั่งโดยไม่ส่งออเดอร์จริง" }, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
+        Text(when { engineRunning -> tr.stopBeforeSwitchHint; enableLive -> tr.liveModeDesc; else -> tr.demoModeDesc }, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("DEMO", color = if (!enableLive) AutoGreen else Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (!enableLive) AutoGreen.copy(alpha = 0.12f) else AutoPanelHi).padding(horizontal = 10.dp, vertical = 6.dp))
-            Text("MT5 LIVE", color = if (enableLive) AutoRed else Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (enableLive) AutoRed.copy(alpha = 0.12f) else AutoPanelHi).padding(horizontal = 10.dp, vertical = 6.dp))
+            Text(tr.mt5Live, color = if (enableLive) AutoRed else Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (enableLive) AutoRed.copy(alpha = 0.12f) else AutoPanelHi).padding(horizontal = 10.dp, vertical = 6.dp))
         }
     }
     if (confirmLive) {
-        AlertDialog(onDismissRequest = { confirmLive = false }, title = { Text("เปิด MT5 LIVE Trading?") }, text = { Text("โหมดนี้อนุญาตให้ Auto-Trading ส่งคำสั่งไปยัง MT5 จริงได้เมื่อผ่านเงื่อนไข live execution และ Risk Gate ทั้งหมด\n\nหากต้องการทดสอบระบบ ให้ใช้ DEMO / PAPER เป็นค่าเริ่มต้น") }, confirmButton = { Button(onClick = { confirmLive = false; onChange(true) }, colors = ButtonDefaults.buttonColors(containerColor = AutoRed)) { Text("ยืนยัน MT5 LIVE") } }, dismissButton = { Button(onClick = { confirmLive = false }) { Text("ยกเลิก") } })
+        AlertDialog(onDismissRequest = { confirmLive = false }, title = { Text(tr.confirmLiveTitle) }, text = { Text(tr.confirmLiveBody) }, confirmButton = { Button(onClick = { confirmLive = false; onChange(true) }, colors = ButtonDefaults.buttonColors(containerColor = AutoRed)) { Text(tr.confirmLiveBtn) } }, dismissButton = { Button(onClick = { confirmLive = false }) { Text(common.cancel) } })
     }
 }
 
 // ─── V23.0 — AI Mode Toggle ──────────────────────────────────────────────────
 @Composable
 private fun AiModeToggleCard(enableAiMode: Boolean, onChange: (Boolean) -> Unit) {
+    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
     val accent = if (enableAiMode) Color(0xFF4CAF50) else Color(0xFFFF9800)
     Row(
         modifier = Modifier
@@ -357,15 +367,14 @@ private fun AiModeToggleCard(enableAiMode: Boolean, onChange: (Boolean) -> Unit)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                if (enableAiMode) "AI SUPERVISOR — ENABLED" else "EA-ONLY MODE (ไม่ใช้ AI)",
+                if (enableAiMode) tr.aiSupervisorEnabled else tr.eaOnlyMode,
                 color = accent,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
             )
             Text(
-                if (enableAiMode) "AI วิเคราะห์และอนุมัติ signal ก่อนส่งออเดอร์ทุกครั้ง"
-                else "Deterministic EA ทำงานอัตโนมัติ ไม่เรียก AI — ประหยัด token 100%",
+                if (enableAiMode) tr.aiSupervisorDesc else tr.eaOnlyDesc,
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 10.sp
             )
@@ -417,11 +426,12 @@ private fun WatchlistEditor(
             .background(AutoPanel)
             .padding(12.dp)
     ) {
+        val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it.uppercase() },
-                label = { Text("ADD SYMBOL", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp) },
+                label = { Text(tr.addSymbol, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp) },
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
                 colors = autoFieldColors(),
@@ -444,7 +454,7 @@ private fun WatchlistEditor(
                     contentColor = JarvisTheme.Cyan,
                 )
             ) {
-                Text("Browse", fontSize = 11.sp)
+                Text(tr.browse, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -530,7 +540,7 @@ private fun ManageSection(cfg: AutoTradingEngine.Config, vm: AutoTradingViewMode
         DoubleField("Move SL to BE after R≥", cfg.breakEvenTriggerR, vm::updateBreakEvenR)
         DoubleField("Start trailing after R≥", cfg.trailAfterR, vm::updateTrailAfterR)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Auto-tune threshold (Learn phase)", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.autoTuneThreshold, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Switch(checked = cfg.autoTune, onCheckedChange = vm::updateAutoTune)
         }
     }
@@ -548,15 +558,16 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Model Selection
+        val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         Column {
-            Text("AI REASONING MODEL", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+            Text(tr.aiReasoningModel, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
             Spacer(Modifier.height(4.dp))
 
             // Model options: (modelId, label, badge) — Free Tier optimized (2026-12-21)
             val modelOptions = listOf(
-                Triple("gemini-3.5-flash-lite", "3.5 Flash Lite", "500/วัน FAST"),
-                Triple("gemma-4-31b-it",        "Gemma 4 31B",    "14.4K/วัน FREE"),
-                Triple("gemini-4-hydrogen",     "4 Hydrogen",     "20/วัน SMART"),
+                Triple("gemini-3.5-flash-lite", "3.5 Flash Lite", "500/day FAST"),
+                Triple("gemma-4-31b-it",        "Gemma 4 31B",    "14.4K/day FREE"),
+                Triple("gemini-4-hydrogen",     "4 Hydrogen",     "20/day SMART"),
             )
 
             // Warn if current model is deprecated
@@ -564,7 +575,7 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
                 modelOptions.none { it.first == cfg.aiModel }
             if (isDeprecated) {
                 Text(
-                    "⚠ Model \"${cfg.aiModel}\" ถูก deprecated — เลือก model ใหม่",
+                    "${tr.modelDeprecatedPrefix}${cfg.aiModel}${tr.modelDeprecatedSuffix}",
                     color = Color(0xFFFFB300),
                     fontSize = 10.sp
                 )
@@ -630,14 +641,14 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
         
         // Custom Prompt
         Column {
-            Text("AGENT SYSTEM PROMPT (พฤติกรรม AI)", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+            Text(tr.agentSystemPrompt, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
             OutlinedTextField(
                 value = cfg.agentPrompt,
                 onValueChange = vm::updateAgentPrompt,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
                 textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
                 colors = autoFieldColors(),
-                placeholder = { Text("เช่น 'เน้นเทรด Scalping ตามแนวโน้มหลักเท่านั้น'", color = Color.White.copy(0.3f), fontSize = 11.sp) }
+                placeholder = { Text(tr.agentSystemPromptHint, color = Color.White.copy(0.3f), fontSize = 11.sp) }
             )
         }
 
@@ -652,8 +663,8 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Smart Free Fallback", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("หากโมเดลฟรีขัดข้อง ระบบจะสลับไปใช้ตัวอื่นทันที", color = Color.White.copy(alpha=0.5f), fontSize = 10.sp)
+                Text(tr.smartFreeFallback, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(tr.smartFreeFallbackDesc, color = Color.White.copy(alpha=0.5f), fontSize = 10.sp)
             }
             Switch(
                 checked = cfg.preferFreeOnly,
@@ -668,12 +679,12 @@ private fun AiIntelligenceSection(cfg: AutoTradingEngine.Config, vm: AutoTrading
 
         HorizontalDivider(color = AutoOutline, thickness = 1.dp)
 
-        Text("PROACTIVE NOTIFICATIONS (AI วิเคราะห์และส่งเอง)", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+        Text(tr.proactiveNotifications, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
         
-        NotificationSwitch("แจ้งเตือนเมื่อวิเคราะห์แผนเทรดเสร็จ", cfg.notificationSettings.onAnalysis) { vm.updateNotificationSettings(onAnalysis = it) }
-        NotificationSwitch("แจ้งเตือนมือถือก่อนเปิดออเดอร์", cfg.notificationSettings.onOrder) { vm.updateNotificationSettings(onOrder = it) }
-        NotificationSwitch("แจ้งเตือนเมื่อออเดอร์ติดลบมาก (แก้ไม้)", cfg.notificationSettings.onLoss) { vm.updateNotificationSettings(onLoss = it) }
-        NotificationSwitch("สรุปผลเมื่อออเดอร์ปิด", cfg.notificationSettings.onClose) { vm.updateNotificationSettings(onClose = it) }
+        NotificationSwitch(tr.notifyPlanReady, cfg.notificationSettings.onAnalysis) { vm.updateNotificationSettings(onAnalysis = it) }
+        NotificationSwitch(tr.notifyBeforeOrder, cfg.notificationSettings.onOrder) { vm.updateNotificationSettings(onOrder = it) }
+        NotificationSwitch(tr.notifyDrawdown, cfg.notificationSettings.onLoss) { vm.updateNotificationSettings(onLoss = it) }
+        NotificationSwitch(tr.notifyOrderClosed, cfg.notificationSettings.onClose) { vm.updateNotificationSettings(onClose = it) }
     }
 }
 
@@ -708,11 +719,12 @@ private fun BlacklistEditor(
             .background(AutoPanel)
             .padding(12.dp)
     ) {
+        val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it.uppercase() },
-                label = { Text("BLACKLIST SYMBOL", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp) },
+                label = { Text(tr.blacklistSymbol, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp) },
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
                 colors = autoFieldColors(),
@@ -731,7 +743,7 @@ private fun BlacklistEditor(
             }
         } else {
             Spacer(Modifier.height(6.dp))
-            Text("(ไม่มี symbol ถูก blacklist)", color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp)
+            Text(tr.noBlacklist, color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp)
         }
     }
 }
@@ -772,9 +784,10 @@ private fun AdvancedSettingsPanel(cfg: AutoTradingEngine.Config, vm: AutoTrading
         )
         Spacer(Modifier.height(4.dp))
 
+        val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         // ── Tier 1: Thresholds & Risk ─────────────────────────────────────────
         DisclosureTier(
-            label = "Thresholds & Risk",
+            label = tr.thresholdsRisk,
             badge = "BASIC",
             badgeColor = JarvisTheme.Cyan,
             expanded = tier1Open,
@@ -787,7 +800,7 @@ private fun AdvancedSettingsPanel(cfg: AutoTradingEngine.Config, vm: AutoTrading
 
         // ── Tier 2: Breakeven & Trailing ──────────────────────────────────────
         DisclosureTier(
-            label = "Breakeven & Trailing",
+            label = tr.breakevenTrailing,
             badge = "INTERMEDIATE",
             badgeColor = AutoYellow,
             expanded = tier2Open,
@@ -800,7 +813,7 @@ private fun AdvancedSettingsPanel(cfg: AutoTradingEngine.Config, vm: AutoTrading
 
         // ── Tier 3: AI Agent & Memory ─────────────────────────────────────────
         DisclosureTier(
-            label = "AI Agent & Memory",
+            label = tr.aiAgentMemory,
             badge = "EXPERT",
             badgeColor = AutoRed,
             expanded = tier3Open,
@@ -872,7 +885,7 @@ private fun EmptyCard(message: String) {
 @Composable
 private fun DecisionList(decisions: List<AutoTradingEngine.CycleDecision>) {
     if (decisions.isEmpty()) {
-        EmptyCard("ยังไม่มี decision — กด Run one cycle เพื่อเริ่ม")
+        EmptyCard(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.noDecisionYet)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -919,7 +932,7 @@ private fun DecisionList(decisions: List<AutoTradingEngine.CycleDecision>) {
 @Composable
 private fun OpenList(rows: List<com.skyliner2008.jarvis.tools.trading.auto.TradeJournalStore.JournalRow>) {
     if (rows.isEmpty()) {
-        EmptyCard("ยังไม่มีไม้เปิด")
+        EmptyCard(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.noOpenTrades)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -957,7 +970,7 @@ private fun OpenList(rows: List<com.skyliner2008.jarvis.tools.trading.auto.Trade
 @Composable
 private fun LearnCard(learn: AutoTradingEngine.LearnSummary?) {
     if (learn == null) {
-        EmptyCard("ยังไม่ได้ Learn — กด Learn now เพื่อสรุปจาก journal")
+        EmptyCard(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.notLearnedYet)
         return
     }
     Column(

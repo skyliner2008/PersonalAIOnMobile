@@ -371,6 +371,7 @@ internal fun AvatarModeContent(
     }
 
     // the screen's size: the detection lines sit above the robot's task pills, which are sized in the stage's units
+    val av = com.skyliner2008.jarvis.i18n.LocalStrings.current.avatar
     var stageSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     Box(
         modifier = Modifier.fillMaxSize().background(Color.Black).onSizeChanged { stageSize = it },
@@ -381,7 +382,7 @@ internal fun AvatarModeContent(
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 RobotSprite(state = activeAvatarState, modifier = Modifier.size(220.dp))
                 Text(
-                    if (failed) "หุ่น 3D เปิดไม่ขึ้น — แสดงหน้าหุ่นแทน" else "หุ่น 3D ต้องใช้ Android 11 ขึ้นไป",
+                    if (failed) av.robot3dFallback else av.robot3dMinAndroid,
                     color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, textAlign = TextAlign.Center
                 )
             }
@@ -420,7 +421,7 @@ internal fun AvatarModeContent(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = if (activeAvatarState.isSpeaking) "กำลังพูดคุย (เตรียมเวที 3D)..." else "กำลังปลุกน้อง 3D...",
+                        text = if (activeAvatarState.isSpeaking) av.waking3dTalking else av.waking3d,
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 13.sp
                     )
@@ -470,16 +471,16 @@ internal fun AvatarModeContent(
             val now = Clock.System.now().toEpochMilliseconds()
             val isTouchActive = now - lastTouchTime < 1500L
             val isFaceActive = lastFaceCoords != null || detectedObjects.isNotEmpty()
-            val touchText = if (isTouchActive) (lastTouchAction ?: "แตะหุ่นยนต์") else "สัมผัส: รอแตะ"
+            val touchText = if (isTouchActive) (lastTouchAction ?: av.tapRobot) else av.waitForTap
             val faceText = when {
                 detectedObjects.isNotEmpty() -> detectedObjects.take(2).joinToString(" • ") { it.label }
                 lastFaceCoords != null -> "Face (%.2f, %.2f)".format(lastFaceCoords.first, lastFaceCoords.second)
-                else -> "สแกนภาพ..."
+                else -> av.scanningVision
             }
             val audioText = when {
-                sessionRef.value.isSpeaking -> "[AI พูด] ตอบกลับ..."
-                sessionRef.value.audioLevel > 0.05f -> "[LISTENING] ฟังเสียง ${(sessionRef.value.audioLevel * 100).toInt()}%"
-                else -> "[LISTENING] พร้อมฟัง"
+                sessionRef.value.isSpeaking -> av.aiSpeakingReply
+                sessionRef.value.audioLevel > 0.05f -> "${av.listeningLevelPrefix}${(sessionRef.value.audioLevel * 100).toInt()}%"
+                else -> av.listeningReady
             }
 
             Popup(
@@ -656,7 +657,7 @@ private fun FloatingAvatarControlBar(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.Close,
-                    contentDescription = "Exit Avatar & End Live",
+                    contentDescription = com.skyliner2008.jarvis.i18n.LocalStrings.current.avatar.exitAvatarEndLive,
                     tint = Color.White.copy(alpha = 0.90f),
                     modifier = Modifier.size(20.dp)
                 )

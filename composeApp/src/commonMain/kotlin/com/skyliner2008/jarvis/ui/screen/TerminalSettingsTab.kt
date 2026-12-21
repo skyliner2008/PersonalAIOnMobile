@@ -33,6 +33,7 @@ internal fun TerminalSettingsTab(
     onSetDefaultSlPoints: (String) -> Unit,
     onSetMaxDdPercent: (String) -> Unit
 ) {
+    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -45,24 +46,24 @@ internal fun TerminalSettingsTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Default Trade Settings", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.defaultTradeSettings, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     SettingRow(
-                        label = "Default lot size",
-                        helper = "Initial volume used for new orders (e.g. 0.01)",
+                        label = tr.defaultLotSize,
+                        helper = "0.01",
                         value = defaultLot,
                         onValueChange = onSetDefaultLot,
                         keyboardType = KeyboardType.Decimal
                     )
                     SettingRow(
-                        label = "Default TP (points)",
-                        helper = "0 disables auto Take-Profit",
+                        label = tr.defaultTpPoints,
+                        helper = "0 = OFF",
                         value = defaultTpPoints,
                         onValueChange = onSetDefaultTpPoints,
                         keyboardType = KeyboardType.Number
                     )
                     SettingRow(
-                        label = "Default SL (points)",
-                        helper = "0 disables auto Stop-Loss",
+                        label = tr.defaultSlPoints,
+                        helper = "0 = OFF",
                         value = defaultSlPoints,
                         onValueChange = onSetDefaultSlPoints,
                         keyboardType = KeyboardType.Number
@@ -78,10 +79,10 @@ internal fun TerminalSettingsTab(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Risk Controls", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.riskControls, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     SettingRow(
-                        label = "Max Drawdown %",
-                        helper = "Auto-close all positions when drawdown exceeds this value",
+                        label = tr.maxDrawdownPct,
+                        helper = "Max DD %",
                         value = maxDdPercent,
                         onValueChange = onSetMaxDdPercent,
                         keyboardType = KeyboardType.Decimal
@@ -92,7 +93,7 @@ internal fun TerminalSettingsTab(
 
         item {
             Text(
-                "ค่าจะถูกบันทึกอัตโนมัติ · Changes save immediately",
+                tr.autoSaveHint,
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)

@@ -191,7 +191,7 @@ internal fun DriveModeContent(
                             onClick = { DriveBridge.updateRecentNotification(null) },
                             modifier = Modifier.size(20.dp)
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White.copy(0.6f))
+                            Icon(Icons.Default.Close, contentDescription = com.skyliner2008.jarvis.i18n.LocalStrings.current.common.close, tint = Color.White.copy(0.6f))
                         }
                     }
                 }
@@ -457,6 +457,7 @@ private fun DriveTelemetryHeader(
                 }
 
                 // Road / Location Column + Night Mode Toggle Button
+                val drv = com.skyliner2008.jarvis.i18n.LocalStrings.current.drive
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
@@ -466,13 +467,13 @@ private fun DriveTelemetryHeader(
                         horizontalAlignment = Alignment.End
                     ) {
                         Text(
-                            text = if (speedInt > 0) "🚗 กำลังเดินทาง" else "🅿️ รถจอดอยู่",
+                            text = if (speedInt > 0) drv.movingStatus else drv.parkedStatus,
                             color = speedColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = telemetry.address ?: "📍 ตรวจจับพิกัด GPS อัตโนมัติ",
+                            text = telemetry.address ?: drv.gpsAutoDetect,
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -516,8 +517,9 @@ private fun DriveTelemetryHeader(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
+                        val drvWarn = com.skyliner2008.jarvis.i18n.LocalStrings.current.drive
                         Text(
-                            text = "⚠️ ขับขี่เกินความเร็วที่กำหนด (${telemetry.speedLimitKmh.toInt()} KM/H) กรุณาลดความเร็ว",
+                            text = "${drvWarn.overspeedPrefix}${telemetry.speedLimitKmh.toInt()}${drvWarn.overspeedSuffix}",
                             color = Color(0xFFFF5252),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
@@ -547,6 +549,7 @@ private fun DriveControlPanel(
     onClearParking: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val drv = com.skyliner2008.jarvis.i18n.LocalStrings.current.drive
     Surface(
         color = if (isLowGlareMode) Color(0xFF08080C).copy(alpha = 0.88f) else JarvisTheme.Card.copy(alpha = 0.75f),
         shape = RoundedCornerShape(18.dp),
@@ -566,7 +569,7 @@ private fun DriveControlPanel(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = mediaState.title ?: "🎵 เครื่องเล่นเพลงและสื่อ",
+                        text = mediaState.title ?: drv.mediaPlayerTitle,
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -574,7 +577,7 @@ private fun DriveControlPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = mediaState.artist ?: mediaState.appName ?: "พร้อมสั่งงานเสียงเปิดเพลง",
+                        text = mediaState.artist ?: mediaState.appName ?: drv.voiceMusicReady,
                         color = Color.White.copy(alpha = 0.6f),
                         fontSize = 10.sp,
                         maxLines = 1
@@ -592,7 +595,7 @@ private fun DriveControlPanel(
                     ) {
                         Icon(
                             Icons.Default.SkipPrevious,
-                            contentDescription = "Previous Track",
+                            contentDescription = drv.prevTrack,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -607,7 +610,7 @@ private fun DriveControlPanel(
                     ) {
                         Icon(
                             if (mediaState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
+                            contentDescription = drv.playPause,
                             tint = JarvisTheme.Cyan,
                             modifier = Modifier.size(22.dp)
                         )
@@ -619,7 +622,7 @@ private fun DriveControlPanel(
                     ) {
                         Icon(
                             Icons.Default.SkipNext,
-                            contentDescription = "Next Track",
+                            contentDescription = drv.nextTrack,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -649,7 +652,7 @@ private fun DriveControlPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "🗺️ นำทาง Google Maps",
+                            text = drv.navigateGoogleMaps,
                             color = Color(0xFF69F0AE),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -672,7 +675,7 @@ private fun DriveControlPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "📬 อ่านแจ้งเตือน",
+                            text = drv.readNotifications,
                             color = Color(0xFFFFB74D),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -706,13 +709,13 @@ private fun DriveControlPanel(
                             Spacer(Modifier.width(6.dp))
                             Column {
                                 Text(
-                                    text = "จุดจอดรถที่จำไว้",
+                                    text = drv.savedParkingTitle,
                                     color = Color(0xFF8C9EFF),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = parkingLocation.address ?: "พิกัด: ${parkingLocation.latitude.toString().take(6)}, ${parkingLocation.longitude.toString().take(6)}",
+                                    text = parkingLocation.address ?: "${drv.coordinatesPrefix}${parkingLocation.latitude.toString().take(6)}, ${parkingLocation.longitude.toString().take(6)}",
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
@@ -730,7 +733,7 @@ private fun DriveControlPanel(
                                 modifier = Modifier.clickable(onClick = onNavigateToParking)
                             ) {
                                 Text(
-                                    text = "🗺️ นำทางไปรถ",
+                                    text = drv.navigateToCar,
                                     color = Color(0xFF69F0AE),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -746,7 +749,7 @@ private fun DriveControlPanel(
                             ) {
                                 Icon(
                                     Icons.Default.Close,
-                                    contentDescription = "Clear Parking",
+                                    contentDescription = drv.clearParking,
                                     tint = Color.White.copy(alpha = 0.6f),
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -769,7 +772,7 @@ private fun DriveControlPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "🅿️ บันทึก/จำจุดจอดรถตรงนี้",
+                            text = drv.saveParkingHere,
                             color = Color(0xFF8C9EFF),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold

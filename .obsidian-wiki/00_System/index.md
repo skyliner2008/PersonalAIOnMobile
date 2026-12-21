@@ -3,7 +3,7 @@
 ศูนย์รวมเอกสารของโปรเจค `PersonalAIBot (JARVIS)` — Personal AI Assistant & Trading Intelligence Platform บน Android / iOS (`composeApp`) พร้อม 3D Godot Avatar และระบบ `mt5-core-server`  
 ใช้เป็น **สมองส่วนนอก (External Brain)** สำหรับทั้งการพัฒนาแอปและระบบเทรด
 
-> **อัพเดทล่าสุด**: 2026-12-21 — Gemini 4 Free-Tier Super-Stack, P0/P1 Hardening, APK Optimization (-60+ MB), KMP `commonMain` Concurrency/Time Cleanup
+> **อัพเดทล่าสุด**: 2026-12-21 — Multi-Language UI & AI Sync (TH/EN/ZH/VI/ID + Auto), Gemini 4 Free-Tier Super-Stack, P0/P1 Hardening, APK Optimization (-60+ MB), KMP `commonMain` Cleanup
 
 ---
 
@@ -35,6 +35,7 @@
 | [[LiveGeminiService]] | Live session (`gemini-4-live`), VAD, resumption, compression, tool bridge |
 | [[LiveToolBridge]] | Bridge ระหว่าง Live interaction กับ tools และ Boss/Assistant async jobs |
 | [[JarvisViewModel]] | State orchestration ฝั่ง UI และ Phase 1–5 Controllers |
+| [[I18n_MultiLanguage]] | **ระบบหลายภาษา (i18n)** — 5 ภาษา + Auto-Detect (TH/EN/ZH/VI/ID), สลับทันทีผ่าน TopBar/Settings + ซิงก์ AI/Live/Alert/TTS/Chart |
 | [[LocalEmbeddingSystem]] | On-Device **EmbeddingGemma 2** (ONNX q4, BPE tokenizer, vectorSpace separation) |
 | [[Always_AI_Live_Mode]] | ระบบ Always AI Live (Full-screen, Floating Widget, Wake-on-voice, Keyguard) |
 | [[Meeting_And_Translate_Modes]] | โหมดประชุม (`gemini-transcribe-live-1`) และแปลภาษาสด (`gemini-4-live-translate`) |
@@ -95,9 +96,9 @@
 ---
 
 ## สถานะปัจจุบัน (2026-12-21)
-- **Mobile App (`composeApp`, v1.2.0):** Android production-ready — Gemini 4 Free Tier Super-Stack (`gemini-4-live`, `gemini-4-live-translate`, `gemini-transcribe-live-1`, `Flash-Lite` + `Gemma 4` spillover, `gemini-embedding-2`, `gemini-decision-2`), Godot 4.7 `:avatar` + 3-model Vision + EmbeddingGemma 2 + Wake Engine V29, R8 enabled, arm64 ABI trimmed, KMP `commonMain` concurrency/clock cleaned.
+- **Mobile App (`composeApp`, v1.2.0):** Android production-ready — Multi-Language UI & AI Sync (TH/EN/ZH/VI/ID + Auto), Gemini 4 Free Tier Super-Stack (`gemini-4-live`, `gemini-4-live-translate`, `gemini-transcribe-live-1`, `Flash-Lite` + `Gemma 4` spillover, `gemini-embedding-2`, `gemini-decision-2`), Godot 4.7 `:avatar` + 3-model Vision + EmbeddingGemma 2 + Wake Engine V29, R8 enabled, arm64 ABI trimmed, KMP `commonMain` concurrency/clock cleaned.
 - **iOS (`iosMain`):** `commonMain` ปลอด JVM clock/lock/Volatile แล้ว; เหลือเพียง `.format(...)` และ native iOS implementations (`AVAudioEngine`, `AVFoundation`, `Speech`).
 - **Database:** SQLDelight `JarvisDatabase` v20 (139 queries verified 100%).
 - **mt5-core-server:** Node.js server + Python MT5 bridge (แนะนำทำ SQLite retention/VACUUM บน `mt5-core.db` 994 MB และอัปเกรด `@google/generative-ai` → `@google/genai`).
 
-**Links**: [[catalogue]] | [[Model_Policy_Free_Tier]] | [[Avatar_Mode]] | [[Trading_Intelligence_MOC]] | [[Current_Tasks]] | [[log]]
+**Links**: [[catalogue]] | [[Model_Policy_Free_Tier]] | [[I18n_MultiLanguage]] | [[Avatar_Mode]] | [[Trading_Intelligence_MOC]] | [[Current_Tasks]] | [[log]]

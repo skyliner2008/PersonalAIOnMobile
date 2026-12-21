@@ -93,9 +93,10 @@ internal fun TerminalEventsTab(vm: AutoTradingViewModel) {
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🧠 Closed-Loop Signal Outcomes", color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
+                            Text(tr.closedLoopTitle, color = JarvisTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text("Learning Active", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                            Text(tr.learningActive, color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
                         }
                         recentOutcomes.forEach { rec ->
                             val isWin = rec.status == "WIN"
@@ -120,7 +121,7 @@ internal fun TerminalEventsTab(vm: AutoTradingViewModel) {
         }
 
         if (decisions.isEmpty()) {
-            item { EmptyState("No decisions yet — Start engine or Run one cycle") }
+            item { EmptyState(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.noDecisionYet) }
         } else {
             items(decisions) { d ->
                 val accent = when (d.side) {

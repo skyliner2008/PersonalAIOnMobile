@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -46,6 +49,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -79,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skyliner2008.jarvis.JarvisViewModel
 import com.skyliner2008.jarvis.data.providers.ApiKeyTester
+import com.skyliner2008.jarvis.i18n.AppLanguage
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
 import kotlinx.coroutines.launch
 
@@ -117,7 +124,7 @@ data class SetupCheckItem(
     val onFix: () -> Unit,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     viewModel: JarvisViewModel,
@@ -128,6 +135,10 @@ fun SettingsDialog(
     allFilesAccessGranted: Boolean = false,
     setupChecks: List<SetupCheckItem> = emptyList(),
 ) {
+    val allStrings = LocalStrings.current
+    val s = allStrings.settings
+    val common = allStrings.common
+    val currentAppLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val currentApiKey by viewModel.apiKey.collectAsStateWithLifecycle()
     val currentModel by viewModel.selectedModel.collectAsStateWithLifecycle()
     val currentLiveModel by viewModel.liveModelName.collectAsStateWithLifecycle()
@@ -217,6 +228,7 @@ fun SettingsDialog(
         liveModels = viewModel.getLiveCapableModels("gemini", geminiKey.ifBlank { null })
     }
 
+    var sectLanguage by remember { mutableStateOf(true) }
     var sectApiKeys by remember { mutableStateOf(true) }
     var sectModels by remember { mutableStateOf(true) }
     var sectFallback by remember { mutableStateOf(false) }
@@ -247,9 +259,65 @@ fun SettingsDialog(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(SectionSpacing),
     ) {
+        // ─── Language Selector section ──────────────────────────────────────
+        SectionCard(
+            title = s.languageSectionTitle,
+            icon = Icons.Default.Translate,
+            expanded = sectLanguage,
+            onToggle = { sectLanguage = !sectLanguage },
+            trailing = {
+                val activeResolved = currentAppLanguage.resolve()
+                Text(
+                    "${activeResolved.flag} ${activeResolved.nativeName}",
+                    color = JarvisTheme.Cyan,
+                    fontSize = HelperSize,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            },
+        ) {
+            Text(
+                s.languageSyncHint,
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = HelperSize,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppLanguage.selectable.forEach { lang ->
+                    val selected = currentAppLanguage == lang
+                    val label = if (lang == AppLanguage.SYSTEM) {
+                        val resolved = lang.resolve()
+                        "${lang.flag} ${s.languageAutoLabel} (${resolved.nativeName})"
+                    } else {
+                        "${lang.flag} ${lang.nativeName}"
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.setAppLanguage(lang) },
+                        label = {
+                            Text(
+                                label,
+                                fontSize = BodySize,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = JarvisTheme.Surface,
+                            labelColor = Color.White.copy(alpha = 0.85f),
+                            selectedContainerColor = JarvisTheme.Cyan.copy(alpha = 0.22f),
+                            selectedLabelColor = JarvisTheme.Cyan,
+                        ),
+                    )
+                }
+            }
+        }
+
         // ─── API Keys section ───────────────────────────────────────────────
         SectionCard(
-            title = "API Keys",
+            title = s.apiKeysTitle,
             icon = Icons.Default.Key,
             expanded = sectApiKeys,
             onToggle = { sectApiKeys = !sectApiKeys },
@@ -257,7 +325,7 @@ fun SettingsDialog(
                 IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
                     Icon(
                         imageVector = if (apiKeyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = "Toggle visibility",
+                        contentDescription = s.toggleVisibility,
                         tint = JarvisTheme.Cyan,
                     )
                 }
@@ -301,7 +369,7 @@ fun SettingsDialog(
                                 IconButton(onClick = { showGeminiKeysDialog = true }, modifier = Modifier.size(28.dp)) {
                                     Icon(
                                         imageVector = Icons.Default.Key,
-                                        contentDescription = "จัดการ Gemini API Keys (${geminiApiKeys.size})",
+                                        contentDescription = "${s.manageGeminiKeysDesc} (${geminiApiKeys.size})",
                                         tint = if (geminiApiKeys.size > 1) JarvisTheme.Green else JarvisTheme.Cyan,
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -316,7 +384,7 @@ fun SettingsDialog(
 
         // ─── Main Model section ─────────────────────────────────────────────
         SectionCard(
-            title = "Main Model",
+            title = s.mainModelTitle,
             icon = Icons.Default.Memory,
             expanded = sectModels,
             onToggle = { sectModels = !sectModels },
@@ -327,11 +395,11 @@ fun SettingsDialog(
                         IconButton(
                             onClick = {
                                 scope.launch {
-                                    autoTestStatus = "🧪 เริ่มทดสอบ…"
+                                    autoTestStatus = s.autoTestStart
                                     val pass = viewModel.autoTestProviderModels(selectedProvider) { c, t, id ->
-                                        autoTestStatus = "🧪 ทดสอบ $c/$t: $id"
+                                        autoTestStatus = "${s.autoTestProgressPrefix}$c/$t: $id"
                                     }
-                                    autoTestStatus = "✅ เสร็จ: chat ผ่าน $pass ตัว (ดูรายละเอียดใน logcat tag ModelAutoTest)"
+                                    autoTestStatus = "${s.autoTestDonePrefix}$pass${s.autoTestDoneSuffix}"
                                     providerModels = viewModel.getModelsForProvider(
                                         selectedProvider, showFreeOnly, keyFor(selectedProvider).ifBlank { null }
                                     )
@@ -341,7 +409,7 @@ fun SettingsDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Auto test models",
+                                contentDescription = s.autoTestModels,
                                 tint = if (autoTestStatus?.startsWith("🧪") == true) Color.White.copy(alpha = 0.3f) else JarvisTheme.Green,
                             )
                         }
@@ -349,7 +417,7 @@ fun SettingsDialog(
                     IconButton(onClick = { refreshTick++ }, enabled = !isLoadingModels) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh model list",
+                            contentDescription = s.refreshModelList,
                             tint = if (isLoadingModels) Color.White.copy(alpha = 0.3f) else JarvisTheme.Cyan,
                         )
                     }
@@ -366,7 +434,7 @@ fun SettingsDialog(
                         value = selectedProvider.uppercase(),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Provider", fontSize = HelperSize) },
+                        label = { Text(s.providerLabel, fontSize = HelperSize) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerExpanded) },
                         modifier = Modifier
                             .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -392,12 +460,12 @@ fun SettingsDialog(
                     onExpandedChange = { mainExpanded = !mainExpanded },
                     modifier = Modifier.weight(1.5f),
                 ) {
-                    val display = if (isLoadingModels) "Loading…" else mainModel.substringAfter("/")
+                    val display = if (isLoadingModels) common.loading else mainModel.substringAfter("/")
                     OutlinedTextField(
                         value = display,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Model", fontSize = HelperSize) },
+                        label = { Text(s.modelLabel, fontSize = HelperSize) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mainExpanded) },
                         modifier = Modifier
                             .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -412,10 +480,8 @@ fun SettingsDialog(
                     ) {
                         if (providerModels.isEmpty() && !isLoadingModels) {
                             val emptyHint = when {
-                                keyFor(selectedProvider).isBlank() ->
-                                    "ยังไม่มี API Key — ใส่ key ด้านบน แล้วกด Test หรือ ↻"
-                                else ->
-                                    "โหลด models ไม่สำเร็จ — ตรวจ key/เน็ต แล้วกด ↻ ลองใหม่"
+                                keyFor(selectedProvider).isBlank() -> s.noApiKeyHint
+                                else -> s.loadModelsFailedHint
                             }
                             DropdownMenuItem(
                                 text = { Text(emptyHint, color = Color.White.copy(alpha = 0.5f), fontSize = BodySize) },
@@ -429,7 +495,7 @@ fun SettingsDialog(
                                     OutlinedTextField(
                                         value = modelSearch,
                                         onValueChange = { modelSearch = it },
-                                        placeholder = { Text("ค้นหา model… (${providerModels.size} ตัว)", color = Color.White.copy(alpha = 0.35f), fontSize = HelperSize) },
+                                        placeholder = { Text("${s.searchModelsPlaceholder} (${providerModels.size} ${s.modelsUnit})", color = Color.White.copy(alpha = 0.35f), fontSize = HelperSize) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = fieldColors(),
@@ -489,7 +555,7 @@ fun SettingsDialog(
                     ),
                 )
                 Text(
-                    "Show free models only (OpenRouter / Groq)",
+                    s.showFreeOnly,
                     color = if (selectedProvider in freeFilterProviders) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.4f),
                     fontSize = BodySize,
                 )
@@ -505,9 +571,9 @@ fun SettingsDialog(
                     ),
                 )
                 Column {
-                    Text("Smart Free Fallback", color = Color.White, fontSize = BodySize, fontWeight = FontWeight.SemiBold)
+                    Text(s.smartFreeFallback, color = Color.White, fontSize = BodySize, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Auto-rotate to a free model when the primary fails.",
+                        s.smartFreeFallbackDesc,
                         color = Color.White.copy(alpha = 0.6f),
                         fontSize = HelperSize,
                     )
@@ -517,13 +583,13 @@ fun SettingsDialog(
 
         // ─── Gemini Fallback Chain (จัดลำดับเอง) ───────────────────────────
         SectionCard(
-            title = "Gemini Fallback Models",
+            title = s.fallbackTitle,
             icon = Icons.Default.Memory,
             expanded = sectFallback,
             onToggle = { sectFallback = !sectFallback },
         ) {
             Text(
-                "เมื่อโมเดลหลักติดลิมิต (429) / ล่ม (503) / timeout ระบบจะไล่ลองโมเดลสำรองตามลำดับนี้ — 1 บรรทัด = 1 โมเดล (ลองจากบนลงล่าง)",
+                s.fallbackDesc,
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = HelperSize,
             )
@@ -548,14 +614,14 @@ fun SettingsDialog(
                 TextButton(onClick = {
                     fallbackText = com.skyliner2008.jarvis.data.ModelConfig.GEMINI_FALLBACK_MODELS.joinToString("\n")
                 }) {
-                    Text("Reset เป็นค่า default", color = JarvisTheme.Cyan, fontSize = HelperSize)
+                    Text(s.resetDefault, color = JarvisTheme.Cyan, fontSize = HelperSize)
                 }
                 TextButton(onClick = { fallbackText = "" }) {
-                    Text("ล้าง (ใช้ default)", color = Color.White.copy(alpha = 0.5f), fontSize = HelperSize)
+                    Text(s.clearUseDefault, color = Color.White.copy(alpha = 0.5f), fontSize = HelperSize)
                 }
             }
             Text(
-                "ว่างไว้ = ใช้ลำดับ default ของระบบ (อิงโควต้า free tier: lite RPD 500 ขึ้นก่อน) • กด Save ด้านล่างเพื่อบันทึก",
+                s.fallbackFooter,
                 color = Color.White.copy(alpha = 0.45f),
                 fontSize = HelperSize,
             )
@@ -563,7 +629,7 @@ fun SettingsDialog(
 
         // ─── Live / Multi-Modal Model section ──────────────────────────────
         SectionCard(
-            title = "Live / Multi-Modal Model",
+            title = s.liveModelTitle,
             icon = Icons.Default.Bolt,
             expanded = sectLive,
             onToggle = { sectLive = !sectLive },
@@ -576,7 +642,7 @@ fun SettingsDialog(
                     value = liveModel.removePrefix("models/"),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Live Model", fontSize = HelperSize) },
+                    label = { Text(s.liveModelLabel, fontSize = HelperSize) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = liveExpanded) },
                     modifier = Modifier
                         .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -593,8 +659,8 @@ fun SettingsDialog(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (geminiKey.isBlank()) "ใส่ Gemini API Key ด้านบนก่อน — Live mode ใช้ได้เฉพาะ Gemini"
-                                    else "No live-capable models found — กด Test key ด้านบนเพื่อตรวจสอบ",
+                                    if (geminiKey.isBlank()) s.liveNeedsGeminiKey
+                                    else s.noLiveModelsFound,
                                     color = Color.White.copy(alpha = 0.5f),
                                     fontSize = BodySize,
                                 )
@@ -611,7 +677,7 @@ fun SettingsDialog(
                 }
             }
             Text(
-                "Live mode รองรับเฉพาะ Google Gemini (Live API) — รายการนี้ดึงจาก Gemini key เสมอ ไม่ขึ้นกับ provider ที่เลือกในส่วน Main Model",
+                s.liveModelFooter,
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = HelperSize,
                 modifier = Modifier.padding(top = 6.dp),
@@ -620,21 +686,21 @@ fun SettingsDialog(
 
         // ─── Identity section ───────────────────────────────────────────────
         SectionCard(
-            title = "Identity (ตัวตน AI & ผู้ใช้)",
+            title = s.identityTitle,
             icon = Icons.Default.Person,
             expanded = sectIdentity,
             onToggle = { sectIdentity = !sectIdentity },
         ) {
             Text(
-                "ปรับแต่งข้อมูลพื้นฐานของ AI agent และผู้ใช้ — มีผลกับ system prompt ทุก provider ทันทีหลังกด Save (AI ก็เปลี่ยนค่าเหล่านี้เองได้เมื่อคุณสั่ง)",
+                s.identityDesc,
                 color = Color.White.copy(alpha = 0.6f),
                 fontSize = HelperSize,
             )
-            Text("AGENT IDENTITY", color = JarvisTheme.Cyan, fontSize = HelperSize, fontWeight = FontWeight.Bold)
-            IdentityField("Name", agentName, { agentName = it }, "เช่น JARVIS")
-            IdentityField("Creature (บทบาท)", agentCreature, { agentCreature = it }, "เช่น ผู้ช่วยส่วนตัว เลขา")
-            IdentityField("Vibe (บุคลิก/น้ำเสียง)", agentVibe, { agentVibe = it }, "เช่น พูดสั้น กระชับ สุภาพ ตลก มีอารมณ์ขัน")
-            IdentityField("Gender", agentGender, { agentGender = it }, "เช่น Female / Male / ไม่ระบุ")
+            Text(s.agentIdentityHeader, color = JarvisTheme.Cyan, fontSize = HelperSize, fontWeight = FontWeight.Bold)
+            IdentityField(s.agentNameLabel, agentName, { agentName = it }, s.agentNamePlaceholder)
+            IdentityField(s.agentCreatureLabel, agentCreature, { agentCreature = it }, s.agentCreaturePlaceholder)
+            IdentityField(s.agentVibeLabel, agentVibe, { agentVibe = it }, s.agentVibePlaceholder)
+            IdentityField(s.agentGenderLabel, agentGender, { agentGender = it }, s.agentGenderPlaceholder)
             // ── Voice Profile (Live mode) — เลือกเสียงแล้ว sync เพศ/บุคลิกอัตโนมัติ ──
             ExposedDropdownMenuBox(
                 expanded = voiceExpanded,
@@ -644,7 +710,7 @@ fun SettingsDialog(
                     value = currentVoice,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Voice Profile (เสียง Live)", fontSize = HelperSize) },
+                    label = { Text(s.voiceProfileLabel, fontSize = HelperSize) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded) },
                     modifier = Modifier
                         .menuAnchor(type = MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -663,8 +729,8 @@ fun SettingsDialog(
                             text = { Text("${p.name} ($icon) — ${p.tone}", color = Color.White, fontSize = BodySize) },
                             onClick = {
                                 voiceExpanded = false
-                                agentGender = if (p.gender == com.skyliner2008.jarvis.data.VoiceGender.FEMALE) "หญิง" else "ชาย"
-                                agentVibe = "${p.tone} (โปรไฟล์เสียง ${p.name})"
+                                agentGender = if (p.gender == com.skyliner2008.jarvis.data.VoiceGender.FEMALE) s.femaleGender else s.maleGender
+                                agentVibe = "${p.tone} (${s.voiceProfileTag} ${p.name})"
                                 viewModel.selectVoiceProfile(p.name)
                             },
                         )
@@ -672,27 +738,27 @@ fun SettingsDialog(
                 }
             }
             Text(
-                "เลือกเสียงแล้วระบบจะปรับ Gender/Vibe และคำลงท้าย (ครับ/ค่ะ) ให้อัตโนมัติ — มีผลทันทีและจำข้ามการเปิดแอป",
+                s.voiceProfileHint,
                 color = Color.White.copy(alpha = 0.55f),
                 fontSize = HelperSize,
                 modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(4.dp))
-            Text("USER IDENTITY", color = JarvisTheme.Cyan, fontSize = HelperSize, fontWeight = FontWeight.Bold)
-            IdentityField("Name (ชื่อจริง)", userName, { userName = it }, "เช่น บอส")
-            IdentityField("What to call them (การเรียก)", userCallName, { userCallName = it }, "เช่น บอส")
-            IdentityField("Notes (หมายเหตุ)", userNotes, { userNotes = it }, "เช่น ใช้ภาษาไทยเป็นหลัก", singleLine = false)
+            Text(s.userIdentityHeader, color = JarvisTheme.Cyan, fontSize = HelperSize, fontWeight = FontWeight.Bold)
+            IdentityField(s.userNameLabel, userName, { userName = it }, s.userNamePlaceholder)
+            IdentityField(s.userCallNameLabel, userCallName, { userCallName = it }, s.userCallNamePlaceholder)
+            IdentityField(s.userNotesLabel, userNotes, { userNotes = it }, s.userNotesPlaceholder, singleLine = false)
         }
 
         // ─── Local AI section ───────────────────────────────────────────────
         SectionCard(
-            title = "Local AI (On-device Embeddings)",
+            title = s.localAiTitle,
             icon = Icons.Default.Memory,
             expanded = sectLocalAi,
             onToggle = { sectLocalAi = !sectLocalAi },
         ) {
             Text(
-                "Download EmbeddingGemma 2 for offline memory search (~205MB). Works without internet.",
+                s.localAiDesc,
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = BodySize,
             )
@@ -709,9 +775,9 @@ fun SettingsDialog(
                     .heightIn(min = FieldHeight),
             ) {
                 val btnText = when {
-                    downloadProgress in 0f..1f -> "Downloading ${(downloadProgress * 100).toInt()}%"
-                    downloadProgress >= 2f -> "✓ EmbeddingGemma 2 Ready"
-                    else -> "Download Local Model (205MB)"
+                    downloadProgress in 0f..1f -> "${s.downloadingPrefix}${(downloadProgress * 100).toInt()}%"
+                    downloadProgress >= 2f -> s.modelReady
+                    else -> s.downloadLocalModel
                 }
                 Text(
                     btnText,
@@ -733,16 +799,16 @@ fun SettingsDialog(
 
         // ─── Floating Widget section ────────────────────────────────────────
         SectionCard(
-            title = "Floating Widget",
+            title = s.floatingWidgetTitle,
             icon = Icons.Default.Bolt,
             expanded = sectWidget,
             onToggle = { sectWidget = !sectWidget },
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Floating Widget", color = Color.White, fontSize = BodySize, fontWeight = FontWeight.Medium)
+                    Text(s.floatingWidgetTitle, color = Color.White, fontSize = BodySize, fontWeight = FontWeight.Medium)
                     Text(
-                        "Enable or disable widget service",
+                        s.floatingWidgetDesc,
                         color = Color.White.copy(alpha = 0.55f),
                         fontSize = HelperSize,
                     )
@@ -767,7 +833,7 @@ fun SettingsDialog(
 
         // ─── Setup Checklist section ────────────────────────────────────────
         SectionCard(
-            title = "Setup Checklist",
+            title = s.setupChecklistTitle,
             icon = Icons.Default.Warning,
             expanded = sectPermissions,
             onToggle = { sectPermissions = !sectPermissions },
@@ -781,7 +847,7 @@ fun SettingsDialog(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (allFilesAccessGranted) "✓ File permission granted" else "File permission required",
+                            if (allFilesAccessGranted) s.filePermGranted else s.filePermRequired,
                             color = tint,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = BodySize,
@@ -792,7 +858,7 @@ fun SettingsDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Purple.copy(alpha = 0.35f)),
                                 modifier = Modifier.heightIn(min = FieldHeight),
                             ) {
-                                Text("Grant permission", color = Color.White, fontSize = BodySize)
+                                Text(s.grantPermission, color = Color.White, fontSize = BodySize)
                             }
                         }
                     }
@@ -826,7 +892,7 @@ fun SettingsDialog(
                                         colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Purple.copy(alpha = 0.35f)),
                                         modifier = Modifier.heightIn(min = FieldHeight),
                                     ) {
-                                        Text("ตั้งค่า", color = Color.White, fontSize = BodySize)
+                                        Text(s.configureBtn, color = Color.White, fontSize = BodySize)
                                     }
                                 }
                             }
@@ -844,7 +910,7 @@ fun SettingsDialog(
                 modifier = Modifier.weight(1f).heightIn(min = FieldHeight),
                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Surface),
             ) {
-                Text("Cancel", color = Color.White, fontSize = BodySize)
+                Text(common.cancel, color = Color.White, fontSize = BodySize)
             }
             Button(
                 onClick = {
@@ -879,7 +945,7 @@ fun SettingsDialog(
                 modifier = Modifier.weight(1f).heightIn(min = FieldHeight),
                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan),
             ) {
-                Text("Save", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold, fontSize = BodySize)
+                Text(common.save, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold, fontSize = BodySize)
             }
         }
 
@@ -955,8 +1021,9 @@ private fun ProviderKeyCard(
     onTest: () -> Unit,
     trailingAction: @Composable (() -> Unit)? = null,
 ) {
-    val formatHint = remember(key, meta.id) { ApiKeyTester.validateFormat(meta.id, key) }
-    val geminiSoftHint = remember(key, meta.id) {
+    val s = LocalStrings.current.settings
+    val formatHint = remember(key, meta.id, s) { ApiKeyTester.validateFormat(meta.id, key) }
+    val geminiSoftHint = remember(key, meta.id, s) {
         if (meta.id == "gemini") ApiKeyTester.geminiPrefixHint(key) else null
     }
     Surface(
@@ -980,7 +1047,8 @@ private fun ProviderKeyCard(
                 value = key,
                 onValueChange = onKeyChange,
                 placeholder = {
-                    Text(meta.placeholder, color = Color.White.copy(alpha = 0.35f), fontSize = BodySize)
+                    val ph = if (meta.id == "gemini") s.pasteGeminiKeyPlaceholder else meta.placeholder
+                    Text(ph, color = Color.White.copy(alpha = 0.35f), fontSize = BodySize)
                 },
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1000,13 +1068,13 @@ private fun ProviderKeyCard(
                     formatHint != null && key.isNotBlank() -> formatHint
                     result != null -> result.displayMessage
                     geminiSoftHint != null && key.isNotBlank() -> geminiSoftHint
-                    key.isBlank() -> "Prefix: ${meta.keyPrefixHint}"
-                    else -> "Format OK — tap Test to verify"
+                    key.isBlank() -> "${s.prefixLabel}${meta.keyPrefixHint}"
+                    else -> s.formatOkHint
                 }
                 Text(hintText, color = hintColor, fontSize = HelperSize, modifier = Modifier.weight(1f))
                 TextButton(onClick = onTest, enabled = !testing && key.isNotBlank()) {
                     Text(
-                        if (testing) "Testing…" else "Test",
+                        if (testing) s.testing else s.test,
                         color = JarvisTheme.Cyan,
                         fontSize = BodySize,
                         fontWeight = FontWeight.Bold,
@@ -1071,22 +1139,23 @@ private fun ServerProviderStatusCard(
     pairingStatus: String,
     serverUrl: String
 ) {
+    val s = LocalStrings.current.settings
     val statusColor = when (pairingStatus) {
         "APPROVED" -> JarvisTheme.Green
         "PENDING", "PAIRING_REQUEST_SENT" -> JarvisTheme.Amber
         else -> JarvisTheme.Red
     }
     val statusLabel = when (pairingStatus) {
-        "APPROVED" -> "Connected & Approved"
-        "PENDING" -> "Pending Approval"
-        "PAIRING_REQUEST_SENT" -> "Pairing Request Sent"
-        else -> "Not Connected"
+        "APPROVED" -> s.statusApproved
+        "PENDING" -> s.statusPending
+        "PAIRING_REQUEST_SENT" -> s.statusPairingSent
+        else -> s.statusNotConnected
     }
     val statusDesc = when (pairingStatus) {
-        "APPROVED" -> "ใช้ข้อมูลสิทธิ์การเข้าถึงจาก Server (MT5 Bridge) โดยอัตโนมัติ"
-        "PENDING" -> "กรุณากด Approve อุปกรณ์นี้ในหน้า Dashboard ของ Server:\n$serverUrl"
-        "PAIRING_REQUEST_SENT" -> "ส่งคำขอเชื่อมต่อแล้ว กรุณากด Approve บน Server"
-        else -> "กรุณาเชื่อมต่อ Server ที่ส่วน 'MT5 Bridge' ด้านล่างก่อนใช้งาน"
+        "APPROVED" -> s.statusApprovedDesc
+        "PENDING" -> "${s.statusPendingDesc}\n$serverUrl"
+        "PAIRING_REQUEST_SENT" -> s.statusPairingSentDesc
+        else -> s.statusNotConnectedDesc
     }
 
     Surface(
@@ -1144,6 +1213,9 @@ private fun GeminiKeysDialog(
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val allStrings = LocalStrings.current
+    val s = allStrings.settings
+    val common = allStrings.common
     var newKeyText by remember { mutableStateOf("") }
     var editingKey by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
@@ -1155,13 +1227,13 @@ private fun GeminiKeysDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Key, contentDescription = null, tint = JarvisTheme.Cyan, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Gemini API Keys (${keys.size})", color = Color.White, fontSize = SectionTitleSize, fontWeight = FontWeight.Bold)
+                Text("${s.geminiKeysTitlePrefix} (${keys.size})", color = Color.White, fontSize = SectionTitleSize, fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "เพิ่ม key จากหลายเมล์ free tier — เมื่อ key ที่ใช้อยู่ติดลิมิต ระบบจะหมุนไป key ถัดไปอัตโนมัติ (โมเดลเดิม) ก่อนสลับโมเดล",
+                    s.geminiKeysDesc,
                     color = Color.White.copy(alpha = 0.6f),
                     fontSize = HelperSize,
                 )
@@ -1169,7 +1241,7 @@ private fun GeminiKeysDialog(
                 // ── รายการ keys ──
                 if (keys.isEmpty()) {
                     Text(
-                        "ยังไม่มี key สำรอง — key หลักจากช่อง Gemini ใช้งานอยู่เสมอ",
+                        s.noBackupKeys,
                         color = Color.White.copy(alpha = 0.45f),
                         fontSize = HelperSize,
                     )
@@ -1193,10 +1265,10 @@ private fun GeminiKeysDialog(
                                     onEdit(k, editText)
                                     editingKey = null
                                 }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Check, contentDescription = "บันทึก", tint = JarvisTheme.Green, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, contentDescription = common.save, tint = JarvisTheme.Green, modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = { editingKey = null }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = "ยกเลิก", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Close, contentDescription = common.cancel, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                                 }
                             }
                         } else {
@@ -1212,17 +1284,17 @@ private fun GeminiKeysDialog(
                                         fontSize = BodySize,
                                     )
                                     if (k == primaryKey) {
-                                        Text("PRIMARY — ใช้งานอยู่", color = JarvisTheme.Green, fontSize = HelperSize)
+                                        Text(s.primaryActive, color = JarvisTheme.Green, fontSize = HelperSize)
                                     }
                                 }
                                 IconButton(onClick = {
                                     editingKey = k
                                     editText = k
                                 }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Edit, contentDescription = "แก้ไข", tint = JarvisTheme.Cyan, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Edit, contentDescription = common.edit, tint = JarvisTheme.Cyan, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = { onDelete(k) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "ลบ", tint = JarvisTheme.Red, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Delete, contentDescription = common.delete, tint = JarvisTheme.Red, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -1234,7 +1306,7 @@ private fun GeminiKeysDialog(
                     OutlinedTextField(
                         value = newKeyText,
                         onValueChange = { newKeyText = it },
-                        placeholder = { Text("วาง Gemini API key ใหม่…", color = Color.White.copy(alpha = 0.35f), fontSize = HelperSize) },
+                        placeholder = { Text(s.pasteNewGeminiKey, color = Color.White.copy(alpha = 0.35f), fontSize = HelperSize) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         colors = fieldColors(),
@@ -1252,7 +1324,7 @@ private fun GeminiKeysDialog(
                     ) {
                         Icon(
                             Icons.Default.Add,
-                            contentDescription = "เพิ่ม key",
+                            contentDescription = s.addKey,
                             tint = if (newKeyText.isNotBlank()) JarvisTheme.Green else Color.White.copy(alpha = 0.3f),
                         )
                     }
@@ -1261,7 +1333,7 @@ private fun GeminiKeysDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("เสร็จ", color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold)
+                Text(common.done, color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold)
             }
         },
     )
@@ -1275,6 +1347,9 @@ private fun GeminiKeysDialog(
  */
 @Composable
 private fun BackupSection() {
+    val allStrings = LocalStrings.current
+    val s = allStrings.settings
+    val common = allStrings.common
     var expanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<com.skyliner2008.jarvis.ui.BackupStatus?>(null) }
     var confirmRestore by remember { mutableStateOf(false) }
@@ -1288,47 +1363,46 @@ private fun BackupSection() {
     }
 
     SectionCard(
-        title = "สำรอง / กู้คืนข้อมูล",
+        title = s.backupTitle,
         icon = Icons.Default.Memory,
         expanded = expanded,
         onToggle = { expanded = !expanded },
     ) {
         Text(
-            "เลือกปลายทางเป็น Google Drive ได้ในหน้าต่างเลือกไฟล์ (ต้องติดตั้งแอป Google Drive) — " +
-                "ข้อมูลในแอปจะหายเมื่อถอนการติดตั้ง ควรสำรองเก็บไว้",
+            s.backupDesc,
             color = Color.White.copy(alpha = 0.6f), fontSize = HelperSize,
         )
         if (summary.isNotBlank()) {
             Text(summary, color = JarvisTheme.Cyan.copy(alpha = 0.85f), fontSize = HelperSize)
         }
 
-        Text("🧠 การเรียนรู้ของระบบปลุก AI", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
+        Text(s.learningBackupTitle, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
         Text(
-            "ย้ายสิ่งที่ระบบเรียนรู้ไปเครื่องอื่น — นำเข้าแบบรวมกับของเดิม (ไม่ลบของเดิม นำเข้าซ้ำได้)",
+            s.learningBackupDesc,
             color = Color.White.copy(alpha = 0.6f), fontSize = HelperSize,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            BackupButton("ส่งออก", Modifier.weight(1f), controller.exportLearning)
-            BackupButton("นำเข้า", Modifier.weight(1f), controller.importLearning)
+            BackupButton(s.exportBtn, Modifier.weight(1f), controller.exportLearning)
+            BackupButton(s.importBtn, Modifier.weight(1f), controller.importLearning)
         }
 
-        Text("💾 ฐานข้อมูลทั้งหมด", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
+        Text(s.fullDbTitle, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
         Text(
-            "แชท ความจำ alert สถิติสัญญาณ การเรียนรู้ การตั้งค่า และแท่งเทียน — การกู้คืนจะแทนที่ข้อมูลปัจจุบันทั้งหมด",
+            s.fullDbDesc,
             color = Color.White.copy(alpha = 0.6f), fontSize = HelperSize,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            BackupButton("สำรอง", Modifier.weight(1f), controller.backupDatabase)
-            BackupButton("กู้คืน", Modifier.weight(1f)) { confirmRestore = true }
+            BackupButton(s.backupBtn, Modifier.weight(1f), controller.backupDatabase)
+            BackupButton(s.restoreBtn, Modifier.weight(1f)) { confirmRestore = true }
         }
 
-        Text("🧹 OHLCV store", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
+        Text(s.ohlcvStoreTitle, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = BodySize)
         Text(
-            "ระบบลบซีรีส์แท่งเทียนที่ไม่ได้ใช้เกิน 30 วันอัตโนมัติวันละครั้ง (ยกเว้นสินทรัพย์ที่มี alert เปิดอยู่)",
+            s.ohlcvStoreDesc,
             color = Color.White.copy(alpha = 0.6f), fontSize = HelperSize,
         )
-        BackupButton("ลบซีรีส์ที่ไม่ได้ใช้ตอนนี้", Modifier.fillMaxWidth()) {
-            status = com.skyliner2008.jarvis.ui.BackupStatus.Done(runCatching { controller.pruneNow() }.getOrElse { "ผิดพลาด: ${it.message}" })
+        BackupButton(s.pruneNowBtn, Modifier.fillMaxWidth()) {
+            status = com.skyliner2008.jarvis.ui.BackupStatus.Done(runCatching { controller.pruneNow() }.getOrElse { "${common.errorPrefix}${it.message}" })
         }
 
         when (val st = status) {
@@ -1346,8 +1420,8 @@ private fun BackupSection() {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(st.message, color = JarvisTheme.Amber, fontSize = BodySize)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        BackupButton("รีสตาร์ทและกู้คืน", Modifier.weight(1f), controller.restartNow)
-                        BackupButton("ยกเลิก", Modifier.weight(1f), controller.cancelRestore)
+                        BackupButton(s.restartAndRestore, Modifier.weight(1f), controller.restartNow)
+                        BackupButton(common.cancel, Modifier.weight(1f), controller.cancelRestore)
                     }
                 }
             }
@@ -1358,18 +1432,15 @@ private fun BackupSection() {
     if (confirmRestore) {
         AlertDialog(
             onDismissRequest = { confirmRestore = false },
-            title = { Text("กู้คืนฐานข้อมูล?") },
-            text = {
-                Text("ข้อมูลปัจจุบันทั้งหมด (แชท ความจำ alert การเรียนรู้ การตั้งค่า) จะถูกแทนที่ด้วยไฟล์สำรอง " +
-                    "ระบบจะตรวจไฟล์ก่อน แล้วให้ยืนยันรีสตาร์ทอีกครั้ง — ฐานข้อมูลเดิมถูกเก็บไว้ 1 ชุดเผื่อย้อนกลับ")
-            },
+            title = { Text(s.confirmRestoreTitle) },
+            text = { Text(s.confirmRestoreBody) },
             confirmButton = {
                 TextButton(onClick = { confirmRestore = false; controller.restoreDatabase() }) {
-                    Text("เลือกไฟล์สำรอง", color = JarvisTheme.Amber)
+                    Text(s.chooseBackupFile, color = JarvisTheme.Amber)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRestore = false }) { Text("ยกเลิก") }
+                TextButton(onClick = { confirmRestore = false }) { Text(common.cancel) }
             },
         )
     }

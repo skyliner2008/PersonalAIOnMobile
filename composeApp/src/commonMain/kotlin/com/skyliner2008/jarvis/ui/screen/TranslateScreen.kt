@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyliner2008.jarvis.controller.SpecialistSessionController
 import com.skyliner2008.jarvis.data.LiveSpecialistService
+import com.skyliner2008.jarvis.i18n.LocalStrings
 
 /**
  * หน้าแปลภาษาแบบเรียลไทม์ — gemini-3.5-live-translate-preview
@@ -51,6 +52,9 @@ fun TranslateScreen(
     controller: SpecialistSessionController,
     onClose: () -> Unit
 ) {
+    val allStrings = LocalStrings.current
+    val sp = allStrings.specialist
+    val common = allStrings.common
     val segments by controller.segments.collectAsState()
     val state by controller.state.collectAsState()
     val isPaused by controller.isPaused.collectAsState()
@@ -71,7 +75,7 @@ fun TranslateScreen(
             .padding(16.dp)
     ) {
         Text(
-            "🌐 แปลภาษาสด",
+            sp.translateTitle,
             color = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Cyan,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
@@ -80,7 +84,7 @@ fun TranslateScreen(
         StatusLine(state = state, isPaused = isPaused, running = mode != null, level = level)
 
         Spacer(Modifier.height(10.dp))
-        Text("แปลเป็นภาษา", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        Text(sp.translateToLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TRANSLATE_LANGUAGES) { lang ->
@@ -96,7 +100,7 @@ fun TranslateScreen(
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        lang.label,
+                        sp.languageNames[lang.code] ?: lang.label,
                         color = if (selected) com.skyliner2008.jarvis.ui.theme.JarvisTheme.Dark else Color.White,
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
@@ -115,14 +119,14 @@ fun TranslateScreen(
             Spacer(Modifier.size(8.dp))
             Column {
                 Text(
-                    "พูดตามเมื่อผู้พูดใช้ภาษาปลายทางอยู่แล้ว",
+                    sp.echoSameLangLabel,
                     color = Color.White.copy(alpha = 0.75f),
                     fontSize = 13.sp
                 )
                 if (echo) {
                     // เปิดโหมดนี้แล้วเสียงที่ออกลำโพงจะถูกไมค์รับกลับ แล้ววนพูดซ้ำได้ — เตือนให้ใช้หูฟัง
                     Text(
-                        "⚠️ ใช้หูฟังด้วย ไม่งั้นเสียงแปลจากลำโพงจะย้อนเข้าไมค์แล้ววนซ้ำ",
+                        sp.headphoneWarning,
                         color = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Amber,
                         fontSize = 11.sp
                     )
@@ -146,7 +150,7 @@ fun TranslateScreen(
         ) {
             if (segments.isEmpty()) {
                 Text(
-                    "เลือกภาษาปลายทางแล้วกดเริ่มแปล\nพูดได้ต่อเนื่องเลย ไม่ต้องรอให้จบประโยค — คำแปลจะออกเป็นเสียงและข้อความพร้อมกัน",
+                    sp.translateEmptyHint,
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 14.sp
                 )
@@ -165,7 +169,7 @@ fun TranslateScreen(
                                 .padding(8.dp)
                         ) {
                             Text(
-                                if (isTranslated) "คำแปล" else "ได้ยิน",
+                                if (isTranslated) sp.translatedLabel else sp.heardLabel,
                                 color = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Cyan.copy(alpha = 0.7f),
                                 fontSize = 11.sp
                             )
@@ -192,7 +196,7 @@ fun TranslateScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        "● เริ่มแปล",
+                        sp.startTranslate,
                         color = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Dark,
                         fontWeight = FontWeight.Bold
                     )
@@ -207,7 +211,7 @@ fun TranslateScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        if (isPaused) "▶ แปลต่อ" else "❚❚ พัก",
+                        if (isPaused) sp.resumeTranslate else sp.pauseBtn,
                         color = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Dark,
                         fontWeight = FontWeight.Bold
                     )
@@ -218,12 +222,12 @@ fun TranslateScreen(
                         containerColor = com.skyliner2008.jarvis.ui.theme.JarvisTheme.Red
                     ),
                     modifier = Modifier.weight(1f)
-                ) { Text("■ หยุด", color = Color.White, fontWeight = FontWeight.Bold) }
+                ) { Text(sp.stopBtn, color = Color.White, fontWeight = FontWeight.Bold) }
             }
             OutlinedButton(onClick = {
                 controller.stop(summarize = false)
                 onClose()
-            }) { Text("ปิด", color = Color.White.copy(alpha = 0.8f)) }
+            }) { Text(common.close, color = Color.White.copy(alpha = 0.8f)) }
         }
     }
 }

@@ -103,6 +103,18 @@ class SettingsController(
     private val _geminiApiKeys = MutableStateFlow<List<String>>(emptyList())
     val geminiApiKeys: StateFlow<List<String>> = _geminiApiKeys.asStateFlow()
 
+    /** ภาษาของแอป (UI + AI + Voice + Alerts + Charts) — persist ใน setting "app_language" */
+    private val _appLanguage = MutableStateFlow(com.skyliner2008.jarvis.i18n.LocaleManager.language.value)
+    val appLanguage: StateFlow<com.skyliner2008.jarvis.i18n.AppLanguage> = _appLanguage.asStateFlow()
+
+    fun setAppLanguage(lang: com.skyliner2008.jarvis.i18n.AppLanguage) {
+        _appLanguage.value = lang
+        com.skyliner2008.jarvis.i18n.LocaleManager.setLanguage(lang)
+        scope.launch(Dispatchers.IO) {
+            database.jarvisDatabaseQueries.insertSetting("app_language", lang.code)
+        }
+    }
+
     /** โหลด settings ทั้งหมดจาก DB + wire orchestrator/camera — เรียกจาก VM.loadSettings */
     suspend fun loadPersistedSettings() {
         val savedKey = withContext(Dispatchers.IO) {
@@ -174,6 +186,16 @@ class SettingsController(
         val savedWidgetEnabled = withContext(Dispatchers.IO) {
             database.jarvisDatabaseQueries.getSetting("floating_widget_enabled").executeAsOneOrNull() == "true"
         }
+        val savedAppLanguageCode = withContext(Dispatchers.IO) {
+            database.jarvisDatabaseQueries.getSetting("app_language").executeAsOneOrNull()
+        }
+        val resolvedAppLang = if (savedAppLanguageCode.isNullOrBlank()) {
+            com.skyliner2008.jarvis.i18n.AppLanguage.SYSTEM
+        } else {
+            com.skyliner2008.jarvis.i18n.AppLanguage.fromCode(savedAppLanguageCode)
+        }
+        _appLanguage.value = resolvedAppLang
+        com.skyliner2008.jarvis.i18n.LocaleManager.setLanguage(resolvedAppLang)
         val savedPreferFreeOnly = withContext(Dispatchers.IO) {
             database.jarvisDatabaseQueries.getSetting("prefer_free_only").executeAsOneOrNull() == "true"
         }

@@ -93,9 +93,10 @@ fun TradingChartScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val chartStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.chart
             DashboardChip("📊 Dashboard", viewMode == "dashboard") { onSetViewMode("dashboard") }
             DashboardChip("🌐 TradingView", viewMode == "tradingview") { onSetViewMode("tradingview") }
-            DashboardChip("🏛️ การเงิน / งบดุล", viewMode == "financials") { onSetViewMode("financials") }
+            DashboardChip(chartStr.financialsTab, viewMode == "financials") { onSetViewMode("financials") }
 
             if (viewMode == "dashboard") {
                 Text("│", color = Color.White.copy(alpha = 0.3f))
@@ -369,14 +370,17 @@ private fun WidgetSettingsDialog(
     onSetSymbol: ((String) -> Unit)? = null,
     onClose: () -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val ch = allStr.chart
+    val common = allStr.common
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("ตั้งค่ากราฟ & แดชบอร์ด", color = Color.White) },
+        title = { Text(ch.settingsTitle, color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (onSetSymbol != null) {
                     Text(
-                        "สัญลักษณ์สินทรัพย์ / หุ้น (ปัจจุบัน: $currentSymbol)",
+                        "${ch.symbolLabelPrefix} (${ch.symbolCurrentPrefix}$currentSymbol)",
                         color = Color.White.copy(alpha = 0.9f),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -390,7 +394,7 @@ private fun WidgetSettingsDialog(
                             value = inputSymbol,
                             onValueChange = { inputSymbol = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("เช่น SCB, PTT, AAPL", color = Color.Gray) },
+                            placeholder = { Text(ch.symbolPlaceholder, color = Color.Gray) },
                             singleLine = true
                         )
                         Button(
@@ -400,7 +404,7 @@ private fun WidgetSettingsDialog(
                                 }
                             }
                         ) {
-                            Text("ใช้")
+                            Text(common.apply)
                         }
                     }
                     Row(
@@ -421,25 +425,25 @@ private fun WidgetSettingsDialog(
                 }
 
                 Text(
-                    "ภาษา (Locale)",
+                    ch.localeLabel,
                     color = Color.White.copy(alpha = 0.9f),
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = locale.lowercase().startsWith("th"),
-                        onClick = { onSetLocale("th_TH") },
-                        label = { Text("ไทย (Thai)") }
-                    )
-                    FilterChip(
-                        selected = !locale.lowercase().startsWith("th"),
-                        onClick = { onSetLocale("en") },
-                        label = { Text("English") }
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    com.skyliner2008.jarvis.i18n.AppLanguage.concreteLanguages.forEach { lang ->
+                        FilterChip(
+                            selected = locale.lowercase().startsWith(lang.code),
+                            onClick = { onSetLocale(lang.chartLocale) },
+                            label = { Text("${lang.flag} ${lang.nativeName}") }
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Hide Side Toolbar (TradingView)",
+                        ch.hideSideToolbar,
                         color = Color.White.copy(alpha = 0.9f),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
@@ -451,7 +455,7 @@ private fun WidgetSettingsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("เสร็จสิ้น") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(common.done) } },
         containerColor = JarvisTheme.Dark
     )
 }

@@ -105,23 +105,24 @@ internal fun TerminalTradeTab(
 
         // Quick actions
         item {
+            val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = JarvisTheme.Card),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quick Actions", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.quickActions, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         SoftButton(
                             modifier = Modifier.weight(1f),
-                            text = "Break-Even",
+                            text = tr.breakEvenAllBtn,
                             color = JarvisTheme.Cyan,
                             onClick = onBreakEvenAll
                         )
                         SoftButton(
                             modifier = Modifier.weight(1f),
-                            text = "Close Buys",
+                            text = "${tr.closeAllBtn} (BUY)",
                             color = BuyGreen,
                             onClick = { onCloseAll("BUY") }
                         )
@@ -129,13 +130,13 @@ internal fun TerminalTradeTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         SoftButton(
                             modifier = Modifier.weight(1f),
-                            text = "Close Sells",
+                            text = "${tr.closeAllBtn} (SELL)",
                             color = SellRed,
                             onClick = { onCloseAll("SELL") }
                         )
                         SoftButton(
                             modifier = Modifier.weight(1f),
-                            text = "Close All",
+                            text = tr.closeAllBtn,
                             color = NegativeRed,
                             onClick = { onCloseAll("ALL") }
                         )
@@ -146,15 +147,16 @@ internal fun TerminalTradeTab(
 
         // Open positions header
         item {
+            val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
-                Text("Open Positions", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(tr.openPositions, color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.weight(1f))
-                Text("PnL ${formatMoney(runningPnl, currency)}", color = if (runningPnl >= 0) PositiveGreen else NegativeRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("${tr.pnlLabel} ${formatMoney(runningPnl, currency)}", color = if (runningPnl >= 0) PositiveGreen else NegativeRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
         if (positions.isEmpty()) {
-            item { EmptyState("No open positions — place your first order above") }
+            item { EmptyState(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.noOpenTrades) }
         } else {
             items(positions) { row ->
                 PositionCard(
@@ -211,6 +213,7 @@ private fun OrderEntryCard(
         colors = CardDefaults.cardColors(containerColor = JarvisTheme.Card),
         modifier = Modifier.fillMaxWidth()
     ) {
+        val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Header row: "New Order" title + Browse button
             Row(
@@ -218,7 +221,7 @@ private fun OrderEntryCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "New Order",
+                    tr.tabTrade,
                     color = JarvisTheme.Cyan,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -234,7 +237,7 @@ private fun OrderEntryCard(
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
-                        "Browse…",
+                        "${tr.browse}…",
                         color = JarvisTheme.Cyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
@@ -276,7 +279,7 @@ private fun OrderEntryCard(
                             .clickable { showPicker = true }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        Text("+ More", color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 11.sp)
+                        Text(tr.moreBtn, color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 11.sp)
                     }
                 }
             }
@@ -286,7 +289,7 @@ private fun OrderEntryCard(
                 JarvisTextField(
                     value = symbolInput,
                     onValueChange = onSymbolChange,
-                    label = "Symbol",
+                    label = tr.symbol,
                     modifier = Modifier.weight(1f)
                 )
                 VolumeStepper(
@@ -301,14 +304,14 @@ private fun OrderEntryCard(
                 JarvisTextField(
                     value = slInput,
                     onValueChange = onSlChange,
-                    label = "Stop Loss",
+                    label = tr.stopLoss,
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(1f)
                 )
                 JarvisTextField(
                     value = tpInput,
                     onValueChange = onTpChange,
-                    label = "Take Profit",
+                    label = tr.takeProfit,
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(1f)
                 )
@@ -317,7 +320,7 @@ private fun OrderEntryCard(
             JarvisTextField(
                 value = commentInput,
                 onValueChange = onCommentChange,
-                label = "Comment",
+                label = tr.comment,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -333,7 +336,7 @@ private fun OrderEntryCard(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.TrendingDown, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("SELL", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.sell, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
                 Button(
                     onClick = onBuy,
@@ -345,7 +348,7 @@ private fun OrderEntryCard(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("BUY", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(tr.buy, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
             }
         }
@@ -365,7 +368,7 @@ private fun VolumeStepper(
         onValueChange(formatVolume(next))
     }
     Column(modifier = modifier) {
-        Text("Volume (lot)", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp, letterSpacing = 1.sp)
+        Text(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.volumeLot, color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp, letterSpacing = 1.sp)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -452,7 +455,7 @@ private fun PositionCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(formatSignedMoney(row.netPnl), color = pnlColor, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     if (row.swap != 0.0 || row.commission != 0.0) {
-                        Text("fee ${formatSignedMoney(row.swap + row.commission)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
+                        Text("${com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.feePrefix}${formatSignedMoney(row.swap + row.commission)}", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
                     }
                 }
             }
@@ -480,9 +483,11 @@ private fun PositionCard(
             }
 
             // Price Labels
+            val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+            val tr = allStr.trading
             Row(modifier = Modifier.fillMaxWidth().background(PanelSurfaceHi, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                MiniLabel(modifier = Modifier.weight(1f), label = "Open", value = formatPrice(row.priceOpen))
-                MiniLabel(modifier = Modifier.weight(1f), label = "Current", value = formatPrice(row.priceCurrent))
+                MiniLabel(modifier = Modifier.weight(1f), label = tr.openPrice, value = formatPrice(row.priceOpen))
+                MiniLabel(modifier = Modifier.weight(1f), label = tr.currentPrice, value = formatPrice(row.priceCurrent))
                 MiniLabel(modifier = Modifier.weight(1f), label = "SL", value = if (row.sl > 0) formatPrice(row.sl) else "—")
                 MiniLabel(modifier = Modifier.weight(1f), label = "TP", value = if (row.tp > 0) formatPrice(row.tp) else "—")
             }
@@ -491,13 +496,13 @@ private fun PositionCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 SoftButton(
                     modifier = Modifier.weight(1f),
-                    text = "Edit Position",
+                    text = tr.editPositionTitle,
                     color = JarvisTheme.Cyan,
                     onClick = onEdit
                 )
                 SoftButton(
                     modifier = Modifier.weight(1f),
-                    text = "Close Position",
+                    text = allStr.common.close,
                     color = NegativeRed,
                     onClick = onClose
                 )

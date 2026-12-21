@@ -231,8 +231,8 @@ internal class TradingAlertEvaluator(
         val keys = (listOf(apiKey) + setting("gemini_api_keys").lines()).map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
         // a Live worker first: Live models have no daily limit — the chat models below have 500 a day per project
-        val style = "คุณคือ JARVIS ผู้ช่วยส่วนตัว พูดสั้น กระชับ สุภาพ เป็นมิตร ใช้ภาษาไทยเป็นหลัก " +
-            "ตอบเป็นข้อความธรรมดาเท่านั้น ห้ามใช้ markdown ห้ามใส่หัวข้อหรือตาราง ห้ามใส่ code block หรือ chart"
+        val appLang = com.skyliner2008.jarvis.i18n.AppLanguage.fromCode(setting("app_language").ifBlank { "th" })
+        val style = appLang.alertStyleDirective()
         val workerTimeout = if (kind == com.skyliner2008.jarvis.data.LiveWorker.Kind.THINKING) maxOf(timeoutMs, 30_000L) else maxOf(timeoutMs, 15_000L)
         com.skyliner2008.jarvis.data.LiveWorker.ask(
             geminiClient, keys, prompt, listOfNotNull(systemPrompt, style).joinToString("\n\n"), kind, workerTimeout,
@@ -266,8 +266,7 @@ internal class TradingAlertEvaluator(
                 }
                 service.generateResponse(
                     prompt = prompt,
-                    intentAddon = "คุณคือ JARVIS ผู้ช่วยส่วนตัว พูดสั้น กระชับ สุภาพ เป็นมิตร ใช้ภาษาไทยเป็นหลัก " +
-                            "ตอบเป็นข้อความธรรมดาเท่านั้น ห้ามใช้ markdown ห้ามใส่หัวข้อหรือตาราง ห้ามใส่ code block หรือ chart",
+                    intentAddon = style,
                     timeoutMs = timeoutMs,
                     retryLongerOnTimeout = false,
                     waitOn429 = false

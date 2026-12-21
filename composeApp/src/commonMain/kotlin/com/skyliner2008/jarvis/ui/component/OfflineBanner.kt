@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
@@ -72,14 +73,17 @@ fun OfflineBanner(
         exit = fadeOut() + shrinkVertically(),
         modifier = modifier,
     ) {
+        val allStrings = LocalStrings.current
+        val chatStr = allStrings.chat
+        val common = allStrings.common
         val tint = if (!serverOnline) JarvisTheme.Amber else JarvisTheme.Cyan
         val title = when {
-            !serverOnline && lastSyncMs == 0L -> "Server offline — no cached data"
-            !serverOnline -> "Server offline — showing cached data"
-            else -> "Showing cached data"
+            !serverOnline && lastSyncMs == 0L -> chatStr.offlineBannerSubtitle
+            !serverOnline -> chatStr.offlineBannerTitle
+            else -> chatStr.offlineBannerTitle
         }
         val ageLabel = formatAge(ageMs)
-        val subtitle = if (lastSyncMs > 0L) "Last synced: $ageLabel" else "Never synced"
+        val subtitle = if (lastSyncMs > 0L) "${chatStr.lastSyncedPrefix}$ageLabel" else chatStr.neverSynced
 
         Row(
             modifier = Modifier
@@ -113,11 +117,11 @@ fun OfflineBanner(
             TextButton(onClick = onRetry) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Retry",
+                    contentDescription = common.retry,
                     tint = tint,
                     modifier = Modifier.size(16.dp),
                 )
-                Text(" Retry", color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(" ${common.retry}", color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

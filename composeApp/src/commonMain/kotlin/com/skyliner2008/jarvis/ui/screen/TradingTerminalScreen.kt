@@ -230,7 +230,7 @@ fun TradingTerminalScreen(
                     if (autoTrading != null) {
                         TerminalEventsTab(vm = autoTrading)
                     } else {
-                        EmptyState("Decision Feed ยังไม่พร้อม")
+                        EmptyState(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.decisionFeedNotReady)
                     }
                 }
                 Mt5Tab.Trade -> TerminalTradeTab(
@@ -272,7 +272,7 @@ fun TradingTerminalScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Auto-Trading Engine ยังไม่พร้อม",
+                                com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.autoTradingNotReady,
                                 color = Color.White.copy(alpha = 0.5f),
                                 fontSize = 13.sp
                             )
@@ -371,10 +371,11 @@ private fun TopStatusRibbon(
                     fontSize = 11.sp
                 )
             }
-            TopRibbonChip(label = "Positions", value = positionsCount.toString())
+            val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
+            TopRibbonChip(label = tr.positionsLabel, value = positionsCount.toString())
             Spacer(Modifier.width(6.dp))
             TopRibbonChip(
-                label = "PnL",
+                label = tr.pnlLabel,
                 value = formatMoney(runningPnl, currency),
                 valueColor = pnlColor
             )
@@ -397,6 +398,7 @@ private fun TopRibbonChip(label: String, value: String, valueColor: Color = Colo
 
 @Composable
 private fun TabBar(selected: Mt5Tab, onSelect: (Mt5Tab) -> Unit) {
+    val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -405,6 +407,15 @@ private fun TabBar(selected: Mt5Tab, onSelect: (Mt5Tab) -> Unit) {
     ) {
         items(Mt5Tab.entries.toList()) { tab ->
             val isSelected = tab == selected
+            val tabLabel = when (tab) {
+                Mt5Tab.Overview -> tr.tabOverview
+                Mt5Tab.Trade -> tr.tabTrade
+                Mt5Tab.History -> tr.tabHistory
+                Mt5Tab.Events -> tr.tabEvents
+                Mt5Tab.Auto -> tr.tabAuto
+                Mt5Tab.Settings -> tr.tabSettings
+                Mt5Tab.Connection -> tr.tabConnection
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -420,13 +431,13 @@ private fun TabBar(selected: Mt5Tab, onSelect: (Mt5Tab) -> Unit) {
             ) {
                 Icon(
                     tab.icon,
-                    contentDescription = tab.label,
+                    contentDescription = tabLabel,
                     tint = if (isSelected) JarvisTheme.Cyan else Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    tab.label,
+                    tabLabel,
                     color = if (isSelected) JarvisTheme.Cyan else Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -466,7 +477,7 @@ private fun TransientBanner(
                 overflow = TextOverflow.Ellipsis
             )
             IconButton(onClick = onClose, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Close, contentDescription = com.skyliner2008.jarvis.i18n.LocalStrings.current.common.dismiss, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
             }
         }
     }

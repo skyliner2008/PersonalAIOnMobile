@@ -130,12 +130,13 @@ internal fun TerminalHistoryTab(deals: List<Mt5TradeItem>) {
                 colors = CardDefaults.cardColors(containerColor = JarvisTheme.Card),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val tr = com.skyliner2008.jarvis.i18n.LocalStrings.current.trading
                 if (stats.total == 0) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("No trades in this period", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
+                        Text(tr.noTradesInPeriod, color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp)
                     }
                 } else {
                     Column(
@@ -144,7 +145,7 @@ internal fun TerminalHistoryTab(deals: List<Mt5TradeItem>) {
                     ) {
                         // Win-rate bar
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Win Rate", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.width(72.dp))
+                            Text(tr.winRate, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.width(72.dp))
                             LinearProgressIndicator(
                                 progress = { (stats.winRate / 100.0).toFloat().coerceIn(0f, 1f) },
                                 color = if (stats.winRate >= 50) PositiveGreen else NegativeRed,
@@ -162,14 +163,14 @@ internal fun TerminalHistoryTab(deals: List<Mt5TradeItem>) {
                         }
                         // Stats grid row 1
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            StatMini(Modifier.weight(1f), "Trades", stats.total.toString(), JarvisTheme.Cyan)
-                            StatMini(Modifier.weight(1f), "Wins", stats.wins.toString(), PositiveGreen)
-                            StatMini(Modifier.weight(1f), "Losses", stats.losses.toString(), NegativeRed)
+                            StatMini(Modifier.weight(1f), tr.trades, stats.total.toString(), JarvisTheme.Cyan)
+                            StatMini(Modifier.weight(1f), tr.wins, stats.wins.toString(), PositiveGreen)
+                            StatMini(Modifier.weight(1f), tr.losses, stats.losses.toString(), NegativeRed)
                         }
                         // Stats grid row 2
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             StatMini(
-                                Modifier.weight(1f), "Total PnL",
+                                Modifier.weight(1f), tr.totalPnl,
                                 formatSignedMoney(stats.totalProfit),
                                 if (stats.totalProfit >= 0) PositiveGreen else NegativeRed,
                             )
@@ -180,8 +181,8 @@ internal fun TerminalHistoryTab(deals: List<Mt5TradeItem>) {
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            StatMini(Modifier.weight(1f), "Best Trade", formatSignedMoney(stats.bestTrade), PositiveGreen)
-                            StatMini(Modifier.weight(1f), "Worst Trade", formatSignedMoney(stats.worstTrade), NegativeRed)
+                            StatMini(Modifier.weight(1f), tr.bestTrade, formatSignedMoney(stats.bestTrade), PositiveGreen)
+                            StatMini(Modifier.weight(1f), tr.worstTrade, formatSignedMoney(stats.worstTrade), NegativeRed)
                         }
                     }
                 }
@@ -190,7 +191,7 @@ internal fun TerminalHistoryTab(deals: List<Mt5TradeItem>) {
 
         // ── Deal rows ─────────────────────────────────────────────────────────
         if (filtered.isEmpty()) {
-            item { EmptyState("No history matches this filter") }
+            item { EmptyState(com.skyliner2008.jarvis.i18n.LocalStrings.current.trading.noTradesInPeriod) }
         } else {
             items(filtered) { row -> HistoryRow(row) }
         }

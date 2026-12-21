@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import kotlinx.datetime.Clock
+import com.skyliner2008.jarvis.i18n.LocalStrings
 import com.skyliner2008.jarvis.ui.ChatAttachment
 import com.skyliner2008.jarvis.ui.rememberAttachmentPicker
 import com.skyliner2008.jarvis.ui.theme.JarvisTheme
@@ -43,6 +44,8 @@ fun ChatInputBar(
     /** เปิดหน้าแปลภาษาสด */
     onOpenTranslate: () -> Unit = {}
 ) {
+    val strings = LocalStrings.current
+    val chatStr = strings.chat
     var speedDialOpen by remember { mutableStateOf(false) }
     // Popup แบบไม่ focusable จะยิง onDismissRequest จากการแตะข้างนอก "และ" ปล่อยให้ทัชทะลุไปโดนปุ่มหลักด้วย
     // ถ้าไม่กันไว้ กดกากบาทแล้วเมนูจะหุบ-กางใหม่ทันที จึงจำเวลาที่หุบไว้แล้วเมินคลิกที่ตามมาติดๆ
@@ -56,7 +59,7 @@ fun ChatInputBar(
 
     fun send() {
         if (text.isBlank() && attachments.isEmpty()) return
-        val body = text.ifBlank { "ช่วยวิเคราะห์ไฟล์ที่แนบมาให้หน่อย" }
+        val body = text.ifBlank { chatStr.attachFileSub }
         onSend(body, attachments)
         text = ""
         attachments = emptyList()
@@ -135,7 +138,7 @@ fun ChatInputBar(
                             ) {
                                 SpeedDialAction(
                                     icon = Icons.Default.Translate,
-                                    description = "แปลภาษา",
+                                    description = chatStr.attachTranslateTitle,
                                     enabled = enabled
                                 ) {
                                     speedDialOpen = false
@@ -143,7 +146,7 @@ fun ChatInputBar(
                                 }
                                 SpeedDialAction(
                                     icon = Icons.Default.Groups,
-                                    description = "บันทึกการประชุม",
+                                    description = chatStr.attachMeetingTitle,
                                     enabled = enabled
                                 ) {
                                     speedDialOpen = false
@@ -151,7 +154,7 @@ fun ChatInputBar(
                                 }
                                 SpeedDialAction(
                                     icon = Icons.Default.AttachFile,
-                                    description = "แนบไฟล์",
+                                    description = chatStr.attachFileTitle,
                                     enabled = enabled
                                 ) {
                                     speedDialOpen = false
@@ -177,7 +180,7 @@ fun ChatInputBar(
                     ) {
                         Icon(
                             if (speedDialOpen) Icons.Default.Close else Icons.Default.MoreVert,
-                            contentDescription = if (speedDialOpen) "ปิดเมนู" else "แนบไฟล์ / ประชุม / แปลภาษา",
+                            contentDescription = if (speedDialOpen) strings.common.close else chatStr.attachTooltip,
                             tint = JarvisTheme.Cyan,
                             modifier = Modifier.size(22.dp)
                         )
@@ -194,7 +197,7 @@ fun ChatInputBar(
                     ) {
                         Icon(
                             Icons.Default.Mic,
-                            contentDescription = "Start Live",
+                            contentDescription = chatStr.startLive,
                             tint = JarvisTheme.Cyan,
                             modifier = Modifier.size(22.dp)
                         )
@@ -207,7 +210,7 @@ fun ChatInputBar(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("พิมพ์ข้อความ...", color = Color.White.copy(0.4f), fontSize = 14.sp) },
+                    placeholder = { Text(chatStr.messagePlaceholder, color = Color.White.copy(0.4f), fontSize = 14.sp) },
                     enabled = enabled,
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -239,7 +242,7 @@ fun ChatInputBar(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send",
+                        contentDescription = chatStr.send,
                         tint = if (canSend) Color.Black else Color.White.copy(0.3f),
                         modifier = Modifier.size(20.dp)
                     )

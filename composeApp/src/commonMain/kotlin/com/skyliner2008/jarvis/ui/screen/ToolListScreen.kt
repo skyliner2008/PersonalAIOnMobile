@@ -57,8 +57,9 @@ fun ToolListScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
+                val tl = com.skyliner2008.jarvis.i18n.LocalStrings.current.tools
                 CategoryChip(
-                    label = "All (${ALL_TOOLS.size})",
+                    label = "${tl.allPrefix} (${ALL_TOOLS.size})",
                     color = JarvisTheme.Cyan,
                     selected = selectedCategory == null,
                     onClick = { selectedCategory = null; expandedItem = null }
@@ -168,6 +169,7 @@ private fun ToolCard(
             }
 
             if (expanded) {
+                val tl = com.skyliner2008.jarvis.i18n.LocalStrings.current.tools
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     "Tool ID: ${tool.name}",
@@ -175,13 +177,13 @@ private fun ToolCard(
                     fontSize = 11.sp
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text("Capabilities", color = tool.category.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(tl.capabilitiesHeader, color = tool.category.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 tool.capabilities.forEach { cap ->
                     Text("- $cap", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("When User Says", color = tool.category.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(tl.whenUserSaysHeader, color = tool.category.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 tool.examplePrompts.forEach { ex ->
                     Text("- $ex", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
                 }

@@ -97,6 +97,9 @@ fun VisionTestScreen(
             }
 
             // ─── top: close, view, camera ───
+            val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+            val av = allStr.avatar
+            val common = allStr.common
             Row(
                 modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -106,23 +109,23 @@ fun VisionTestScreen(
                     onClick = onClose,
                     modifier = Modifier.size(38.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "ปิด", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, contentDescription = common.close, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Text(
-                    text = "🧪 ทดสอบการมองเห็น",
+                    text = av.visionTestHeader,
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                ViewChip("ทั้งหมด", selected = showAll) { showAll = true }
-                ViewChip("ที่น้องใช้", selected = !showAll) { showAll = false }
+                ViewChip(av.filterAll, selected = showAll) { showAll = true }
+                ViewChip(av.filterPetUses, selected = !showAll) { showAll = false }
                 if (onSwitchCamera != null) {
                     IconButton(
                         onClick = onSwitchCamera,
                         modifier = Modifier.size(38.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape)
                     ) {
-                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = "สลับกล้อง", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.FlipCameraAndroid, contentDescription = av.switchCam, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -137,14 +140,10 @@ fun VisionTestScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                val lines = f?.lines ?: listOf(if (processor == null) "⚠️ ไม่มีระบบตรวจจับ (เปิดในโหมด Avatar)" else "⏳ กำลังรอเฟรมแรก…")
+                val lines = f?.lines ?: listOf(if (processor == null) av.noDetectorWarn else av.waitingFirstFrame)
                 lines.forEach { Text(it, color = Color.White, fontSize = 11.sp) }
                 Text(
-                    text = if (showAll) {
-                        "กรอบ: ฟ้า/เขียว = หน้า (เขียว = จำได้) · ส้ม = มือ + จุด 21 จุด · ม่วง ✓ = สิ่งของที่แสดง · เทา ✗ = โมเดลเดาแต่ยังไม่ผ่านตัวกรอง"
-                    } else {
-                        "กรอบที่น้องใช้จริงหลังตัวกรอง: หน้า 1 · มือ 1 · สิ่งของ 1 (🔒 = ล็อกเป้าแล้ว)"
-                    },
+                    text = if (showAll) av.legendAll else av.legendFiltered,
                     color = Color.White.copy(alpha = 0.55f),
                     fontSize = 10.sp
                 )

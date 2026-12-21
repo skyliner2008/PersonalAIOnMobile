@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +40,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +50,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyliner2008.jarvis.db.AlertJob
@@ -96,6 +98,7 @@ fun AutomationScreen(
         }
     }
 
+    val autoStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.automation
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -118,12 +121,12 @@ fun AutomationScreen(
         // ─── Alerts (เฝ้าดูตามเงื่อนไข) ───
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🔔 Alerts — เฝ้าดูตามเงื่อนไข", color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(autoStr.alertsHeader, color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = onRunTest, enabled = !alertTestRunning) {
-                    Text(if (alertTestRunning) "🧪 กำลังทดสอบ..." else "🧪 ทดสอบ", color = JarvisTheme.Cyan, fontSize = 13.sp)
+                    Text(if (alertTestRunning) autoStr.testingBtn else autoStr.testBtn, color = JarvisTheme.Cyan, fontSize = 13.sp)
                 }
                 TextButton(onClick = { showCreateAlert = true }) {
-                    Text("➕ สร้าง", color = JarvisTheme.Cyan, fontSize = 13.sp)
+                    Text(autoStr.createBtn, color = JarvisTheme.Cyan, fontSize = 13.sp)
                 }
             }
         }
@@ -141,7 +144,7 @@ fun AutomationScreen(
         if (jobs.isEmpty()) {
             item {
                 Text(
-                    "ยังไม่มี alert — สร้างได้เลย หรือสั่ง JARVIS เช่น \"เฝ้าทอง ถ้าถึง 4100 บอกฉัน\"",
+                    autoStr.noAlertsHint,
                     color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp
                 )
             }
@@ -164,17 +167,17 @@ fun AutomationScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("⏰ Scheduled Tasks — ปลุก AI ตามเวลา", color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold)
+                    Text(autoStr.tasksHeader, color = JarvisTheme.Cyan, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { showCreateTask = true }) {
-                    Text("➕ สร้าง", color = JarvisTheme.Cyan, fontSize = 13.sp)
+                    Text(autoStr.createBtn, color = JarvisTheme.Cyan, fontSize = 13.sp)
                 }
             }
         }
         if (scheduledTasks.isEmpty()) {
             item {
                 Text(
-                    "ยังไม่มีงานตามเวลา — สร้างได้เลย หรือสั่ง JARVIS เช่น \"ทุกเช้า 8 โมงสรุปข่าวให้หน่อย\"",
+                    autoStr.noTasksHint,
                     color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp
                 )
             }
@@ -248,7 +251,7 @@ private fun AlertTestStatusCard(
             }
             if (!running && results.isNotEmpty()) {
                 Text(
-                    "ดูผลละเอียดใน logcat tag: AlertDataTest",
+                    com.skyliner2008.jarvis.i18n.LocalStrings.current.automation.logcatHint,
                     color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp
                 )
             }
@@ -271,6 +274,7 @@ private fun AlertSettingsCard(
         colors = CardDefaults.cardColors(containerColor = JarvisTheme.Card)
     ) {
         Column {
+            val autoStr = com.skyliner2008.jarvis.i18n.LocalStrings.current.automation
             // แบบกะทัดรัด: แถวเดียว ไอคอน + toggle 2 ตัวข้างกัน
             Row(
                 modifier = Modifier
@@ -280,13 +284,13 @@ private fun AlertSettingsCard(
             ) {
                 Text("⚙️", fontSize = 14.sp)
                 CompactToggle(
-                    label = "🤖 AI สรุป",
+                    label = autoStr.aiSummaryChip,
                     checked = aiSummary,
                     onChange = onAiSummaryChange,
                     modifier = Modifier.weight(1f)
                 )
                 CompactToggle(
-                    label = "🔊 เสียงพูด",
+                    label = autoStr.voiceChip,
                     checked = voice,
                     onChange = onVoiceChange,
                     modifier = Modifier.weight(1f)
@@ -301,13 +305,13 @@ private fun AlertSettingsCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VoiceEngineChip(
-                        label = "⚡ เครื่อง (ทันที/ไม่จำกัด)",
+                        label = autoStr.engineDevice,
                         selected = voiceEngine == "device",
                         onClick = { onVoiceEngineChange("device") },
                         modifier = Modifier.weight(1f)
                     )
                     VoiceEngineChip(
-                        label = "✨ AI Live (สวย/จำกัดโควต้า)",
+                        label = autoStr.engineLive,
                         selected = voiceEngine == "live",
                         onClick = { onVoiceEngineChange("live") },
                         modifier = Modifier.weight(1f)
@@ -320,24 +324,53 @@ private fun AlertSettingsCard(
 
 @Composable
 private fun VoiceEngineChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Split optional parenthetical subtitle onto a second line so large system font scales never clip mid-word
+    val splitIdx = label.indexOfFirst { it == '(' || it == '（' }
+    val primary = if (splitIdx > 0) label.substring(0, splitIdx).trim() else label
+    val secondary = if (splitIdx > 0) label.substring(splitIdx).trim() else null
+    val content: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                primary,
+                color = if (selected) Color.Black else Color.White.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+            if (!secondary.isNullOrBlank()) {
+                Text(
+                    secondary,
+                    color = if (selected) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.55f),
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
     if (selected) {
         Button(
             onClick = onClick,
-            modifier = modifier.height(32.dp),
+            modifier = modifier.defaultMinSize(minHeight = 38.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan)
         ) {
-            Text(label, color = Color.Black, fontSize = 11.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+            content()
         }
     } else {
         OutlinedButton(
             onClick = onClick,
-            modifier = modifier.height(32.dp),
+            modifier = modifier.defaultMinSize(minHeight = 38.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+            content()
         }
     }
 }
@@ -349,8 +382,10 @@ private fun CompactToggle(label: String, checked: Boolean, onChange: (Boolean) -
             label,
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 12.sp,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).padding(start = 8.dp)
+            lineHeight = 14.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 6.dp)
         )
         Switch(
             checked = checked,
@@ -366,14 +401,16 @@ private fun ScheduledTaskCard(
     task: ScheduledTask,
     onDelete: () -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val autoStr = allStr.automation
     val whenDesc = if (task.schedule_type == "daily") {
-        "ทุกวัน ${task.time_hhmm ?: "--:--"} น."
+        "${autoStr.dailyPrefix}${task.time_hhmm ?: "--:--"}${autoStr.timeSuffix}"
     } else {
         try {
             val lt = Instant.fromEpochMilliseconds(task.run_at)
                 .toLocalDateTime(TimeZone.currentSystemDefault())
-            "ครั้งเดียว ${lt.date} ${lt.hour.toString().padStart(2, '0')}:${lt.minute.toString().padStart(2, '0')} น."
-        } catch (_: Exception) { "ครั้งเดียว" }
+            "${autoStr.oncePrefix}${lt.date} ${lt.hour.toString().padStart(2, '0')}:${lt.minute.toString().padStart(2, '0')}${autoStr.timeSuffix}"
+        } catch (_: Exception) { autoStr.scheduleOnce }
     }
 
     Card(
@@ -413,12 +450,13 @@ private fun ScheduledTaskCard(
 internal fun marketClosedNote(symbol: String, nowMs: Long): String? {
     val market = com.skyliner2008.jarvis.tools.trading.MarketHours.status(symbol, nowMs)
     if (market.open) return null
+    val autoStr = com.skyliner2008.jarvis.i18n.LocaleManager.strings.automation
     val opens = market.nextOpenMs?.let { ms ->
         val t = kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(kotlinx.datetime.TimeZone.of("Asia/Bangkok"))
-        val day = listOf("จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา.")[t.dayOfWeek.ordinal]
-        " — เริ่มสแกนเมื่อเปิด $day ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')} น."
+        val day = autoStr.weekdaysShort.getOrElse(t.dayOfWeek.ordinal) { "" }
+        "${autoStr.marketResumesPrefix}$day ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}${autoStr.timeSuffix}"
     } ?: ""
-    val why = if ((market.reasonTh ?: "").contains("สุดสัปดาห์")) "ตลาดปิดสุดสัปดาห์" else "ตลาดพัก"
+    val why = if ((market.reasonTh ?: "").contains("สุดสัปดาห์")) autoStr.marketClosedWeekend else autoStr.marketPause
     return "⏸ $why$opens"
 }
 
@@ -447,12 +485,15 @@ private fun CronJobCard(
     val closedNote = if (job.tool_name == com.skyliner2008.jarvis.automation.wake.AnticipationEngine.TOOL_NAME) {
         marketClosedNote(job.symbol.substringBefore("@"), nowMs)
     } else null
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val autoStr = allStr.automation
+    val common = allStr.common
     val countdownText = when {
         closedNote != null -> closedNote
-        job.last_run_at <= 0L -> "⏳ รอเช็คครั้งแรก..."
-        remainingSec <= 0L -> "🔍 เช็คเร็วๆ นี้..."
-        remainingSec < 60L -> "⏱️ อีก ${remainingSec} วินาที"
-        else -> "⏱️ อีก ${remainingSec / 60L} นาที ${remainingSec % 60L} วินาที"
+        job.last_run_at <= 0L -> autoStr.waitingFirstCheck
+        remainingSec <= 0L -> autoStr.checkingSoon
+        remainingSec < 60L -> "${autoStr.inSecondsPrefix}${remainingSec}${autoStr.secondsUnit}"
+        else -> "${autoStr.inSecondsPrefix}${remainingSec / 60L}${autoStr.minutesUnit}${remainingSec % 60L}${autoStr.secondsUnit}"
     }
 
     val condition = remember(job.condition_json) {
@@ -494,10 +535,10 @@ private fun CronJobCard(
                 //  - alert ทั่วไป: พักเฝ้าดู รอผู้ใช้เลือก "🛑 หยุด" / "🔁 ซ้ำ" จาก notification (หรือสลับ ปิด/เปิด job ในนี้เพื่อเริ่มเฝ้าดูใหม่)
                 Text(
                     if (job.is_triggered == 1L) {
-                        if (job.tool_name == "trading_signal_alert") "TRIGGERED · รอสัญญาณใหม่"
-                        else if (job.tool_name == com.skyliner2008.jarvis.automation.wake.AnticipationEngine.TOOL_NAME) "TRIGGERED · ปลุก AI แล้ว รอเหตุการณ์ใหม่"
-                        else "TRIGGERED · รอเลือก ลบ/ซ้ำ"
-                    } else "ACTIVE · เฝ้าดูอยู่",
+                        if (job.tool_name == "trading_signal_alert") autoStr.statusTriggeredWaitNew
+                        else if (job.tool_name == com.skyliner2008.jarvis.automation.wake.AnticipationEngine.TOOL_NAME) autoStr.statusTriggeredWakeAi
+                        else autoStr.statusTriggeredAction
+                    } else autoStr.statusActiveWatching,
                     color = if (job.is_triggered == 1L) Color(0xFFFF5252) else Color(0xFF00C853),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -527,14 +568,14 @@ private fun CronJobCard(
                     job.tool_name != com.skyliner2008.jarvis.automation.wake.AnticipationEngine.TOOL_NAME
                 ) {
                     IconButton(onClick = onRepeat) {
-                        Icon(Icons.Default.Refresh, contentDescription = "แจ้งเตือนซ้ำ", tint = Color(0xFF00C853))
+                        Icon(Icons.Default.Refresh, contentDescription = autoStr.repeatAlert, tint = Color(0xFF00C853))
                     }
                 }
                 IconButton(onClick = { showEditDialog = true }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit Alert", tint = Color.White.copy(alpha = 0.8f))
+                    Icon(Icons.Default.Edit, contentDescription = autoStr.editAlert, tint = Color.White.copy(alpha = 0.8f))
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
+                    Icon(Icons.Default.Delete, contentDescription = common.delete, tint = Color(0xFFFF6B6B))
                 }
             }
 
@@ -589,6 +630,9 @@ private fun AlertEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, interval: Long, value: String, delivery: String) -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val autoStr = allStr.automation
+    val common = allStr.common
     var nameText by remember { mutableStateOf(currentName) }
     var intervalText by remember { mutableStateOf(currentInterval.toString()) }
     var valueText by remember { mutableStateOf(currentValue) }
@@ -597,13 +641,13 @@ private fun AlertEditDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = JarvisTheme.Surface,
-        title = { Text("แก้ไข Alert", color = Color.White) },
+        title = { Text(autoStr.editAlertTitle, color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = nameText,
                     onValueChange = { nameText = it },
-                    label = { Text("ชื่อ Alert (ใช้ในหัว notification และตอน AI พูด)", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
+                    label = { Text(autoStr.alertNameLabel, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
@@ -614,13 +658,13 @@ private fun AlertEditDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "เงื่อนไข: $field $operatorText  (แก้ไขไม่ได้ — ลบแล้วสร้างใหม่หากต้องการเปลี่ยน)",
+                    "${autoStr.conditionReadonlyPrefix}$field $operatorText${autoStr.conditionReadonlySuffix}",
                     color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp
                 )
                 OutlinedTextField(
                     value = valueText,
                     onValueChange = { valueText = it },
-                    label = { Text("ค่าเปรียบเทียบ (เช่น ราคาเป้าหมาย)", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
+                    label = { Text(autoStr.targetValueLabel, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
@@ -633,7 +677,7 @@ private fun AlertEditDialog(
                 OutlinedTextField(
                     value = intervalText,
                     onValueChange = { if (it.all(Char::isDigit)) intervalText = it },
-                    label = { Text("ตรวจสอบทุกกี่นาที (1-1440)", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
+                    label = { Text(autoStr.intervalMinutesLabel, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -645,9 +689,9 @@ private fun AlertEditDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 // ── โหมดส่งแจ้งเตือน ──
-                Text("โหมดส่งแจ้งเตือน", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                Text(autoStr.deliveryModeLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("ai" to "🤖 AI วิเคราะห์ก่อนแจ้ง", "direct" to "⚡ แจ้งตรง").forEach { (mode, label) ->
+                    listOf("ai" to autoStr.deliveryAi, "direct" to autoStr.deliveryDirect).forEach { (mode, label) ->
                         val selected = delivery == mode
                         OutlinedButton(
                             onClick = { delivery = mode },
@@ -665,8 +709,7 @@ private fun AlertEditDialog(
                     }
                 }
                 Text(
-                    if (delivery == "ai") "alert → AI ตรวจสอบบริบทก่อน แล้วค่อยแจ้ง (ใช้โทเคน)"
-                    else "ส่ง notification+แชททันที ไม่ผ่าน AI (ประหยัดโทเคน)",
+                    if (delivery == "ai") autoStr.deliveryAiHint else autoStr.deliveryDirectHint,
                     color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp
                 )
             }
@@ -679,12 +722,12 @@ private fun AlertEditDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan)
             ) {
-                Text("บันทึก", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
+                Text(common.save, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ยกเลิก", color = Color.White.copy(alpha = 0.7f))
+                Text(common.cancel, color = Color.White.copy(alpha = 0.7f))
             }
         }
     )
@@ -742,6 +785,9 @@ private fun CreateAlertDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, symbol: String, toolName: String, field: String, op: String, value: String, interval: Long, delivery: String) -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val autoStr = allStr.automation
+    val common = allStr.common
     val catalog = com.skyliner2008.jarvis.automation.AlertFieldCatalog
     var name by remember { mutableStateOf("") }
     var symbol by remember { mutableStateOf("") }
@@ -760,7 +806,7 @@ private fun CreateAlertDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = JarvisTheme.Surface,
-        title = { Text("สร้าง Alert", color = Color.White, fontSize = 18.sp) },
+        title = { Text(autoStr.createAlertTitle, color = Color.White, fontSize = 18.sp) },
         text = {
             Column(
                 modifier = Modifier
@@ -768,7 +814,7 @@ private fun CreateAlertDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // ── Preset ลัด (เลื่อนขวา-ซ้ายได้) ──
-                Text("⚡ Preset ลัด", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("⚡ Presets", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -793,19 +839,19 @@ private fun CreateAlertDialog(
                 }
 
                 // ── ส่วนที่ 1: สิ่งที่เฝ้าดู ──
-                Text("1️⃣ สิ่งที่เฝ้าดู", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                AlertTextField("Symbol เช่น XAUUSD, BTCUSDT", symbol) { symbol = it.uppercase() }
+                Text("1️⃣ ${autoStr.symbolLabel}", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                AlertTextField(autoStr.symbolLabel, symbol) { symbol = it.uppercase() }
                 Text(
-                    "💡 ต่อท้าย @TF เลือกกรอบเวลาได้ เช่น XAUUSD@15m (default 1h)",
+                    "💡 @TF (e.g. XAUUSD@15m, default 1h)",
                     color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp,
                     modifier = Modifier.padding(start = 4.dp)
                 )
-                AlertTextField("ชื่อ Alert (ไม่บังคับ)", name) { name = it }
+                AlertTextField(autoStr.alertNameLabel, name) { name = it }
 
                 // ── ส่วนที่ 2: เงื่อนไข ──
-                Text("2️⃣ เงื่อนไขแจ้งเตือน", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("2️⃣ ${autoStr.operatorLabel}", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 AlertDropdown(
-                    label = "ประเภทข้อมูล",
+                    label = "Tool",
                     selected = selectedTool.label,
                     options = catalog.tools.map { it.label }
                 ) { idx ->
@@ -813,7 +859,7 @@ private fun CreateAlertDialog(
                     selectedField = selectedTool.fields.first()
                 }
                 AlertDropdown(
-                    label = "ฟิลด์ / เงื่อนไข",
+                    label = "Field",
                     selected = selectedField.label,
                     options = selectedTool.fields.map { it.label }
                 ) { idx ->
@@ -845,37 +891,35 @@ private fun CreateAlertDialog(
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         AlertDropdown(
-                            label = "ตัวดำเนินการ",
+                            label = autoStr.operatorLabel,
                             selected = op,
                             options = allowedOps
                         ) { idx -> op = allowedOps[idx] }
                     }
                     Box(modifier = Modifier.weight(2f)) {
-                        AlertTextField("ค่า เช่น 4100, 70", value) { value = it }
+                        AlertTextField(autoStr.targetValueLabel, value) { value = it }
                     }
                 }
 
                 // ── ส่วนที่ 3: ความถี่ ──
-                Text("3️⃣ ความถี่ในการตรวจสอบ", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                AlertTextField("ตรวจสอบทุกกี่นาที (1-1440)", interval) {
+                Text("3️⃣ ${autoStr.intervalMinutesLabel}", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                AlertTextField(autoStr.intervalMinutesLabel, interval) {
                     if (it.all(Char::isDigit)) interval = it
                 }
 
                 // ── ส่วนที่ 4: โหมดส่งแจ้งเตือน ──
-                Text("4️⃣ โหมดส่งแจ้งเตือน", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("4️⃣ ${autoStr.deliveryModeLabel}", color = JarvisTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 AlertDropdown(
-                    label = "รูปแบบการแจ้ง",
-                    selected = if (delivery == "ai") "🤖 AI วิเคราะห์ก่อนแจ้ง (ใช้โทเคน)" else "⚡ ส่งตรง notification+แชท (ประหยัดโทเคน)",
-                    options = listOf("🤖 AI วิเคราะห์ก่อนแจ้ง (ใช้โทเคน)", "⚡ ส่งตรง notification+แชท (ประหยัดโทเคน)")
+                    label = autoStr.deliveryModeLabel,
+                    selected = if (delivery == "ai") autoStr.deliveryAi else autoStr.deliveryDirect,
+                    options = listOf(autoStr.deliveryAi, autoStr.deliveryDirect)
                 ) { idx -> delivery = if (idx == 0) "ai" else "direct" }
-                if (selectedTool.toolName == "trading_signal_alert") {
-                    Text(
-                        "💡 Signal Alert อาจเกิดถี่ — แนะนำโหมดส่งตรงช่วงเฝ้าดูความถี่ของสัญญาณ แล้วค่อยเปลี่ยนเป็น AI ทีหลัง",
-                        color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 10.sp,
-                        maxLines = 3,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                }
+                Text(
+                    if (delivery == "ai") autoStr.deliveryAiHint else autoStr.deliveryDirectHint,
+                    color = JarvisTheme.Cyan.copy(alpha = 0.8f), fontSize = 10.sp,
+                    maxLines = 3,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
             }
         },
         confirmButton = {
@@ -890,11 +934,11 @@ private fun CreateAlertDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan),
                 enabled = symbol.isNotBlank() && value.isNotBlank()
             ) {
-                Text("สร้าง", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
+                Text(common.add, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("ยกเลิก", color = Color.White.copy(alpha = 0.7f)) }
+            TextButton(onClick = onDismiss) { Text(common.cancel, color = Color.White.copy(alpha = 0.7f)) }
         }
     )
 }
@@ -945,6 +989,9 @@ private fun CreateScheduledTaskDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, prompt: String, type: String, runAt: Long, timeHhmm: String?) -> Unit
 ) {
+    val allStr = com.skyliner2008.jarvis.i18n.LocalStrings.current
+    val autoStr = allStr.automation
+    val common = allStr.common
     var name by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("one_time") }
@@ -954,16 +1001,16 @@ private fun CreateScheduledTaskDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = JarvisTheme.Surface,
-        title = { Text("สร้าง Scheduled Task", color = Color.White) },
+        title = { Text(autoStr.createTaskTitle, color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AlertTextField("ชื่องาน", name) { name = it }
-                AlertTextField("คำสั่งที่ให้ AI ทำ", prompt) { prompt = it }
-                AlertTextField("ประเภท (one_time / daily)", type) { type = it.lowercase() }
+                AlertTextField(autoStr.alertNameLabel, name) { name = it }
+                AlertTextField(autoStr.promptLabel, prompt) { prompt = it }
+                AlertTextField("${autoStr.scheduleOnce} (one_time) / ${autoStr.scheduleDaily} (daily)", type) { type = it.lowercase() }
                 if (type == "daily") {
-                    AlertTextField("เวลา (HH:mm)", hhmm) { hhmm = it }
+                    AlertTextField(autoStr.timeLabel, hhmm) { hhmm = it }
                 } else {
-                    AlertTextField("อีกกี่นาที", inMinutes) { if (it.all(Char::isDigit)) inMinutes = it }
+                    AlertTextField(autoStr.intervalMinutesLabel, inMinutes) { if (it.all(Char::isDigit)) inMinutes = it }
                 }
             }
         },
@@ -979,11 +1026,11 @@ private fun CreateScheduledTaskDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = JarvisTheme.Cyan),
                 enabled = prompt.isNotBlank()
             ) {
-                Text("สร้าง", color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
+                Text(common.add, color = JarvisTheme.Dark, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("ยกเลิก", color = Color.White.copy(alpha = 0.7f)) }
+            TextButton(onClick = onDismiss) { Text(common.cancel, color = Color.White.copy(alpha = 0.7f)) }
         }
     )
 }

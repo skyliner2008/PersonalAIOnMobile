@@ -200,11 +200,7 @@ class JarvisViewModel(
             com.skyliner2008.jarvis.logDebug("JarvisVM", "AlwaysLiveProfile switched: $prev -> $profile (isPet=$isPet)")
             orchestrator.resetLiveSessionResumption()
             // greeting นี้จะถูกพูดตอน session READY (ทั้งการเปิดครั้งแรกและการ restart ด้านล่าง)
-            val greeting = if (isPet) {
-                "สวัสดีฮับ พร้อมเล่นแล้ว"
-            } else {
-                "สวัสดีจาวิส พร้อมคุยไหม"
-            }
+            val greeting = com.skyliner2008.jarvis.i18n.LocaleManager.resolved.liveGreeting(isPet)
             orchestrator.setLiveGreetingOnReady(greeting)
 
             personaRestartJob?.cancel()
@@ -953,8 +949,10 @@ class JarvisViewModel(
 
                 // Immediate Apply: Restart session if active
                 if (voice.isListening.value) {
-                    // ตั้ง greeting ให้ AI พูดยืนยันเสียงใหม่อัตโนมัติทันทีที่ session READY (ภาษาไทยล้วน ไม่มี [SYSTEM])
-                    orchestrator.setLiveGreetingOnReady("เปลี่ยนมาใช้เสียง $newVoice แล้ว ลองทักทายสั้นๆ ด้วยเสียงใหม่นี้")
+                    // ตั้ง greeting ให้ AI พูดยืนยันเสียงใหม่อัตโนมัติทันทีที่ session READY (ไม่มี [SYSTEM])
+                    orchestrator.setLiveGreetingOnReady(
+                        com.skyliner2008.jarvis.i18n.LocaleManager.resolved.voiceChangedGreeting(newVoice)
+                    )
                     // restartVoiceSession รอ disconnect ของ session เดิมให้เสร็จก่อนเปิดใหม่ (ไม่ต้อง delay เดา)
                     voice.restartVoiceSession()
                 }
@@ -1103,6 +1101,23 @@ class JarvisViewModel(
     val showFreeModelsOnly: StateFlow<Boolean> get() = settings.showFreeModelsOnly
     val modelCaps: StateFlow<Map<String, com.skyliner2008.jarvis.data.providers.ModelAutoTester.ModelCapability>> get() = settings.modelCaps
     val geminiApiKeys: StateFlow<List<String>> get() = settings.geminiApiKeys
+    val appLanguage: StateFlow<com.skyliner2008.jarvis.i18n.AppLanguage> get() = settings.appLanguage
+
+    /** เปลี่ยนภาษาของแอปทั้งหมด (UI + AI + Live Voice + Alerts + Charts) แบบ real-time */
+    fun setAppLanguage(lang: com.skyliner2008.jarvis.i18n.AppLanguage) {
+        val prevResolved = settings.appLanguage.value.resolve()
+        settings.setAppLanguage(lang)
+        val newResolved = lang.resolve()
+        chart.updateChartLocale(newResolved.chartLocale)
+        if (prevResolved != newResolved) {
+            orchestrator.resetLiveSessionResumption()
+            if (voice.isListening.value) {
+                val isPet = _alwaysLiveProfile.value == AlwaysLiveProfile.PET
+                orchestrator.setLiveGreetingOnReady(newResolved.liveGreeting(isPet))
+                viewModelScope.launch { voice.restartVoiceSession() }
+            }
+        }
+    }
 
     fun setShowFreeModelsOnly(v: Boolean) = settings.setShowFreeModelsOnly(v)
     suspend fun autoTestProviderModels(providerId: String, onProgress: (current: Int, total: Int, modelId: String) -> Unit = { _, _, _ -> }): Int = settings.autoTestProviderModels(providerId, onProgress)
@@ -1242,7 +1257,7 @@ class JarvisViewModel(
     fun handleChartCapture(base64Image: String) {
         logDebug("JarvisVM", "Chart captured! Processing with Gemini Vision...")
         // Phase 4 logic will go here: submit to orchestrator for visual analysis
-        sendMessage("วิเคราะห์ภาพกราฟนี้ให้หน่อยครับ (Capture จากระบบจาร์วิส)")
+        sendMessage(com.skyliner2008.jarvis.i18n.LocaleManager.resolved.chartCapturePrompt())
         viewModelScope.launch {
             cameraService.onLiveFrameReady?.invoke(base64Image) // Wrap in launch for suspend call
         }
